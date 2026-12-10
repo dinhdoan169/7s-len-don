@@ -106,6 +106,30 @@ footer button,footer a{border:0;background:#fff;border-radius:20px;padding:8px 1
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);background:rgba(28,28,30,.92);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;font-weight:500;z-index:99;max-width:90%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.2);animation:fade .2s}
 .toast.bad{background:rgba(255,59,48,.95)}
 .preview{white-space:pre-wrap;background:#fff;border-radius:12px;padding:12px;font-size:14px;margin:10px 0;font-family:inherit}
+
+/* ================= DESKTOP: tạo đơn (trái) + danh sách đơn (phải) trên cùng một màn ================= */
+.listTitle{display:none}
+@media (min-width:900px){
+  .app{max-width:1240px;padding:24px 28px 32px;display:grid;grid-template-columns:420px minmax(0,1fr);column-gap:28px;align-items:start}
+  .app>h1{grid-column:1/-1;font-size:30px;margin:0 4px 6px}
+  .app>.seg{display:none}
+  .app #tab-form,.app #tab-list,.app #tab-form.hide,.app #tab-list.hide{display:block!important}
+  #tab-form{grid-column:1}
+  #tab-list{grid-column:2;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding:0 4px 8px;margin-top:18px}
+  .listTitle{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;margin:0 4px 12px}
+  .toolbar,.filters,#listHint{position:relative}
+  #orderList{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  #orderList .order{margin:0}
+  #orderList .empty{grid-column:1/-1}
+  .otext{max-height:14em}
+  .app>footer{grid-column:1/-1}
+  .mask{align-items:center}
+  .sheet{border-radius:14px;max-width:30rem;padding-bottom:20px}
+  .grab{display:none}
+  .btn:hover,.chip:hover,.quick:hover,.obtns button:hover{filter:brightness(.96)}
+  button{cursor:pointer}
+}
+@media (min-width:1300px){ .app{grid-template-columns:440px minmax(0,1fr)} }
 </style>
 </head>
 <body>
@@ -212,6 +236,7 @@ footer button,footer a{border:0;background:#fff;border-radius:20px;padding:8px 1
 
   <!-- ============ TAB 2: LIST ============ -->
   <section id="tab-list" class="hide">
+    <div class="listTitle">Đơn chưa hoàn thành <span class="badge" id="countBadge2">0</span></div>
     <div class="toolbar"><input id="search" type="text" placeholder="🔍 Tìm SĐT, sản phẩm, địa chỉ…"></div>
     <div class="filters">
       <button class="chip on" data-filter="ALL">Tất cả</button>
@@ -526,6 +551,7 @@ function renderList() {
   // Chỉ hiện đơn chưa hoàn thành: đơn đã chuyển "Đã ship" trên Google Sheet bị ẩn.
   const all = loadOrders().filter(o => o.status !== DONE_STATUS);
   const b = $('#countBadge'); b.textContent = all.length; b.classList.toggle('hide', !all.length);
+  $('#countBadge2').textContent = all.length;
   const q = $('#search').value.trim().toLowerCase();
   const list = all.filter(o =>
     (filter === 'ALL' || o.branch === filter || (filter === 'FAIL' && (o.sync === 'fail' || o.sync === 'off'))) &&
