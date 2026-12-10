@@ -39,23 +39,30 @@ function doPost(e) {
   }
 }
 
-// GET ?action=status → trạng thái các đơn gần nhất của cả 2 tab: { statuses: { maDon: 'Đơn mới' | 'Đã bọc' | 'Đã ship' } }
+// GET ?action=list   → các đơn chưa "Đã ship" của cả 2 tab (dùng chung cho mọi máy).
+// GET ?action=status → { maDon: trạng thái } (bản app cũ dùng).
 const STATUS_LOOKBACK = 1000; // số dòng cuối mỗi tab được đọc
 function doGet(e) {
-  if (!e || !e.parameter || e.parameter.action !== 'status') return json({ ok: true, app: '7senses' });
+  const action = e && e.parameter && e.parameter.action;
+  if (action !== 'status' && action !== 'list') return json({ ok: true, app: '7senses' });
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const statuses = {};
+  const statuses = {}, orders = [];
   Object.keys(SHEET_BY_BRANCH).forEach(function (b) {
     const sh = ss.getSheetByName(SHEET_BY_BRANCH[b]);
     if (!sh) return;
     const last = sh.getLastRow();
     if (last < 2) return;
     const start = Math.max(2, last - STATUS_LOOKBACK + 1);
-    sh.getRange(start, 1, last - start + 1, 2).getValues().forEach(function (r) {
-      if (r[1]) statuses[r[1]] = r[0];
+    // Cột: A Trạng thái, B Mã đơn, C Thời gian, D Chi nhánh, F Sản phẩm, G Phạm vi, H SĐT, I Địa chỉ, S Nội dung copy
+    sh.getRange(start, 1, last - start + 1, HEADERS.length).getDisplayValues().forEach(function (r) {
+      if (!r[1]) return;
+      statuses[r[1]] = r[0];
+      if (r[0] === STATUSES[2]) return;
+      orders.push({ status: r[0], id: r[1], createdAt: r[2], branch: r[3] || b,
+        text: r[18] || [r[5], r[6], r[7], r[8]].filter(String).join('\n') });
     });
   });
-  return json({ ok: true, statuses: statuses });
+  return action === 'list' ? json({ ok: true, orders: orders }) : json({ ok: true, statuses: statuses });
 }
 
 function getSheet_(name) {
