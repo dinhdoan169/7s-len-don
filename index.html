@@ -40,7 +40,8 @@ input:focus,textarea:focus{box-shadow:0 0 0 2px rgba(0,122,255,.35)}
 textarea{min-height:76px}
 .err{box-shadow:0 0 0 2px rgba(255,59,48,.5)!important}
 .chips{display:grid;gap:6px}
-.chips.c2{grid-template-columns:1fr 1fr}.chips.c3{grid-template-columns:repeat(3,1fr)}
+.chips.c2{grid-template-columns:1fr 1fr}
+.chips.dest{grid-template-columns:repeat(6,1fr)}.chips.dest .chip{grid-column:span 3}.chips.dest .chip.sp{grid-column:span 2;font-size:13px}.chips.c3{grid-template-columns:repeat(3,1fr)}
 .chip{border:0;background:var(--bg);border-radius:9px;padding:9px 6px;font:inherit;font-size:14px;color:var(--text);font-weight:500}
 .chip.on{background:var(--blue);color:#fff}
 .money{display:flex;gap:6px;align-items:center}
@@ -124,7 +125,8 @@ footer button,footer a{border:0;background:#fff;border-radius:20px;padding:8px 1
       </div>
       <div class="row">
         <div class="lbl">Phạm vi giao vận</div>
-        <div class="chips c2" data-group="destination"></div>
+        <div class="chips dest" data-group="destination"></div>
+        <div id="shopeeNote" class="hide" style="margin-top:8px;font-size:13px;color:#e65100;background:#fff3e0;border-radius:9px;padding:8px 10px">🛍️ Đơn Shopee: SĐT, địa chỉ, vận chuyển, phí ship và thanh toán sẽ tự ghi là <b>Shopee</b>.</div>
       </div>
       <div class="row nonShopee">
         <div class="lbl"><span>Số điện thoại <span class="req">*</span></span></div>
@@ -265,7 +267,7 @@ footer button,footer a{border:0;background:#fff;border-radius:20px;padding:8px 1
 <script>
 /* ================= CONFIG / OPTIONS ================= */
 const OPTS = {
-  destination: [['noithanh','Nội thành'],['tinhthanh','Tỉnh thành'],['shopee','Shopee'],['shopee_hoatoc','Shopee hỏa tốc']],
+  destination: [['noithanh','Nội thành'],['tinhthanh','Tỉnh thành'],['shopee','Shopee'],['shopee_hoatoc','Shopee hỏa tốc'],['shopee_trongngay','Shopee trong ngày']],
   hiddenMessage: [['none','Không'],['quen','Ẩn quen'],['custom','Viết riêng']],
   card: [['none','Không'],['chat','Gửi chat'],['custom','Viết thiệp']],
   shipType: [['tuy','Tuỳ'],['HT','HT'],['TK1h','TK1h'],['TK2h','TK2h'],['SR','SR'],['ĐG','ĐG']],
@@ -296,7 +298,10 @@ function toast(msg, bad) {
   document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
 }
 function haptic(){ if (navigator.vibrate) navigator.vibrate(15); }
-const isShopee = () => state.destination === 'shopee' || state.destination === 'shopee_hoatoc';
+// Mọi phạm vi bắt đầu bằng 'shopee' (Shopee, hỏa tốc, trong ngày) dùng chung logic Shopee.
+const SHOPEE = 'Shopee';
+const isShopeeDest = d => String(d).startsWith('shopee');
+const isShopee = () => isShopeeDest(state.destination);
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; };
 const fmtK = n => (Math.round(n * 100) / 100).toLocaleString('vi-VN') + 'k';
 const label = (g, v) => (OPTS[g].find(o => o[0] === v) || [, v])[1];
@@ -304,12 +309,13 @@ const label = (g, v) => (OPTS[g].find(o => o[0] === v) || [, v])[1];
 function renderChips() {
   $$('[data-group]').forEach(box => {
     const g = box.dataset.group;
-    box.innerHTML = OPTS[g].map(([v, l]) => `<button class="chip${state[g] === v ? ' on' : ''}" data-v="${v}">${l}</button>`).join('');
+    box.innerHTML = OPTS[g].map(([v, l]) => `<button class="chip${state[g] === v ? ' on' : ''}${g === 'destination' && isShopeeDest(v) ? ' sp' : ''}" data-v="${v}">${l}</button>`).join('');
   });
 }
 function applyVisibility() {
   const sp = isShopee();
   $$('.nonShopee').forEach(el => el.classList.toggle('hide', sp));
+  $('#shopeeNote').classList.toggle('hide', !sp);
   $('#hiddenMessageCustomText').classList.toggle('hide', state.hiddenMessage !== 'custom');
   $('#cardCustomText').classList.toggle('hide', state.card !== 'custom');
   $('#partWrap').classList.toggle('hide', state.paymentType !== 'COD1P');
@@ -362,16 +368,16 @@ function readForm() {
   return {
     productInfo: $('#productInfo').value.trim(),
     destination: state.destination,
-    phone: sp ? '' : $('#phone').value.trim(),
-    address: sp ? '' : $('#address').value.trim(),
+    phone: sp ? SHOPEE : $('#phone').value.trim(),
+    address: sp ? SHOPEE : $('#address').value.trim(),
     hiddenMessage: state.hiddenMessage,
     hiddenMessageCustomText: state.hiddenMessage === 'custom' ? $('#hiddenMessageCustomText').value.trim() : '',
     card: state.card,
     cardCustomText: state.card === 'custom' ? $('#cardCustomText').value.trim() : '',
-    shipType: sp ? DEFAULTS.shipType : state.shipType,
+    shipType: sp ? SHOPEE : state.shipType,
     amount: num($('#amount').value),
     shipFee: sp ? 0 : num($('#shipFee').value),
-    paymentType: sp ? '' : state.paymentType,
+    paymentType: sp ? SHOPEE : state.paymentType,
     paymentPartAmount: !sp && state.paymentType === 'COD1P' ? num($('#paymentPartAmount').value) : 0,
     notesEnabled: $('#notesEnabled').checked,
     notesText: $('#notesEnabled').checked ? $('#notesText').value.trim() : '',
@@ -391,29 +397,29 @@ function validate(o) {
   if (o.notesEnabled && !o.notesText) return fail('#notesText', 'Vui lòng nhập nội dung ghi chú.');
   return true;
 }
-function totalOf(o) { return o.amount + (o.destination.startsWith('shopee') ? 0 : o.shipFee); }
+function totalOf(o) { return o.amount + (isShopeeDest(o.destination) ? 0 : o.shipFee); }
 function paymentLabel(o) {
   if (!o.paymentType) return '';
+  if (o.paymentType === SHOPEE) return SHOPEE;
   if (o.paymentType === 'COD') return 'COD ' + fmtK(totalOf(o));
   if (o.paymentType === 'CK') return 'Đã CK';
   return 'COD 1 phần – thu ' + fmtK(o.paymentPartAmount);
 }
 function buildText(o, branch) {
-  const sp = o.destination.startsWith('shopee');
+  const sp = isShopeeDest(o.destination);
   const L = [];
   L.push(`${branch === 'HN' ? '🔴 ĐƠN HN' : '🟢 ĐƠN SG'} – ${label('destination', o.destination)}`);
   L.push(`📦 SP: ${o.productInfo}`);
-  if (!sp) {
-    L.push(`📞 SĐT: ${o.phone}`);
-    L.push(`🏠 Đ/c: ${o.address}`);
-  }
+  L.push(`📞 SĐT: ${sp ? SHOPEE : o.phone}`);
+  L.push(`🏠 Đ/c: ${sp ? SHOPEE : o.address}`);
   if (o.hiddenMessage === 'quen') L.push('🤫 Thông điệp ẩn: Ẩn quen');
   if (o.hiddenMessage === 'custom') L.push(`🤫 Thông điệp ẩn: ${o.hiddenMessageCustomText}`);
   if (o.card === 'chat') L.push('💌 Thiệp: Sẽ gửi mess');
   if (o.card === 'custom') L.push(`💌 Thiệp: ${o.cardCustomText}`);
-  if (!sp) L.push(`🛵 Ship: ${label('shipType', o.shipType)}`);
+  L.push(`🛵 Ship: ${sp ? SHOPEE : label('shipType', o.shipType)}`);
   if (sp) {
-    L.push(`💰 Tiền hàng: ${fmtK(o.amount)}`);
+    L.push(`💰 Tiền hàng: ${fmtK(o.amount)} (phí ship: Shopee)`);
+    L.push(`💳 TT: ${SHOPEE}`);
   } else {
     L.push(`💰 Tiền hàng: ${fmtK(o.amount)} + ship ${o.shipFee ? fmtK(o.shipFee) : 'Free'} = ${fmtK(totalOf(o))}`);
     L.push(`💳 TT: ${paymentLabel(o)}`);
@@ -440,12 +446,13 @@ function sheetPayload(o) {
     id: o.id, createdAt: new Date(o.createdAt).toLocaleString('vi-VN'), branch: o.branch,
     staff: loadCfg().staff || '',
     productInfo: o.productInfo, destination: label('destination', o.destination),
-    phone: o.phone, address: o.address,
+    phone: isShopeeDest(o.destination) ? SHOPEE : o.phone,
+    address: isShopeeDest(o.destination) ? SHOPEE : o.address,
     hiddenMessage: o.hiddenMessage === 'custom' ? o.hiddenMessageCustomText : (o.hiddenMessage === 'quen' ? 'Ẩn quen' : ''),
     card: o.card === 'custom' ? o.cardCustomText : (o.card === 'chat' ? 'Sẽ gửi mess' : ''),
-    shipType: o.destination.startsWith('shopee') ? '' : label('shipType', o.shipType),
-    amount: o.amount, shipFee: o.shipFee, total: totalOf(o),
-    paymentType: o.paymentType ? label('paymentType', o.paymentType) : '',
+    shipType: isShopeeDest(o.destination) ? SHOPEE : label('shipType', o.shipType),
+    amount: o.amount, shipFee: isShopeeDest(o.destination) ? SHOPEE : o.shipFee, total: totalOf(o),
+    paymentType: isShopeeDest(o.destination) ? SHOPEE : (o.paymentType ? label('paymentType', o.paymentType) : ''),
     paymentPartAmount: o.paymentPartAmount || '',
     notes: o.notesText, text: o.text,
   };
