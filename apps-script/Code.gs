@@ -5,7 +5,8 @@
  */
 // Mỗi chi nhánh một tab: đơn HN vào tab "Hà Nội", đơn SG vào tab "Sài Gòn".
 const SHEET_BY_BRANCH = { HN: 'Hà Nội', SG: 'Sài Gòn' };
-const HEADERS = ['Mã đơn', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
+const STATUSES = ['Đơn mới', 'Đã bọc', 'Đã ship'];
+const HEADERS = ['Trạng thái', 'Mã đơn', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
   'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
   'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy'];
 
@@ -21,12 +22,15 @@ function doPost(e) {
     // Chống ghi trùng khi app gửi lại (retry) cùng một mã đơn.
     const last = sh.getLastRow();
     if (last > 1) {
-      const ids = sh.getRange(2, 1, last - 1, 1).getValues().flat();
+      const ids = sh.getRange(2, 2, last - 1, 1).getValues().flat();
       if (ids.indexOf(d.id) !== -1) return json({ ok: true, duplicate: true });
     }
-    sh.appendRow([d.id, d.createdAt, d.branch, d.staff, d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
+    sh.appendRow([STATUSES[0], d.id, d.createdAt, d.branch, d.staff, d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
       d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
       d.paymentType, d.paymentPartAmount, d.notes, d.text]);
+    // Đảm bảo ô trạng thái của dòng mới luôn có danh sách chọn (kể cả khi vượt dòng 1000).
+    sh.getRange(sh.getLastRow(), 1).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build());
     return json({ ok: true });
   } catch (err) {
     return json({ ok: false, error: String(err) });
