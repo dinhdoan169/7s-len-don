@@ -79,7 +79,12 @@ textarea{min-height:76px}
 .sync{font-size:12px;font-weight:600}
 .st{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin-left:4px}
 .st.new{background:#fff3e0;color:#e65100}.st.wrap{background:#e3f2fd;color:#1565c0}
-.sync.ok{color:var(--green)}.sync.fail{color:var(--red)}.sync.pending{color:var(--orange)}.sync.off{color:var(--sub)}
+.sync.ok{color:var(--green)}
+.oid{font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--sub);user-select:all}
+.stsel{display:flex;gap:4px;margin-top:8px;background:var(--fill);border-radius:9px;padding:2px}
+.stsel button{flex:1;border:0;background:transparent;border-radius:7px;padding:6px 2px;font:inherit;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}
+.stsel button.on.s0{background:#fff3e0;color:#e65100}.stsel button.on.s1{background:#e3f2fd;color:#1565c0}.stsel button.on.s2{background:#e8f5e9;color:#2e7d32}
+.stsel.busy{opacity:.5;pointer-events:none}.sync.fail{color:var(--red)}.sync.pending{color:var(--orange)}.sync.off{color:var(--sub)}
 .otext{white-space:pre-wrap;font-size:14px;background:var(--bg);border-radius:9px;padding:10px;max-height:9.5em;overflow:hidden;position:relative;font-family:inherit;margin:0}
 .otext.open{max-height:none}
 .obtns{display:flex;gap:6px;margin-top:8px}
@@ -563,6 +568,24 @@ function resetForm() {
 /* ================= LIST ================= */
 const DONE_STATUS = 'Đã ship';
 const LS_REMOTE = '7s_remote';
+const STATUS_LIST = ['Đơn mới', 'Đã bọc', DONE_STATUS];
+// Đổi trạng thái đơn ngay trong app → ghi vào cột Trạng thái trên Google Sheet.
+async function setStatus(id, status, el) {
+  const o = currentItems[id]; if (!o || (o.status || STATUS_LIST[0]) === status) return;
+  if (status === DONE_STATUS && !confirm('Chuyển đơn #' + id + ' sang "Đã ship"? Đơn sẽ ẩn khỏi danh sách.')) return;
+  el.classList.add('busy');
+  try {
+    const res = await fetch(loadCfg().url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'setStatus', id, branch: o.branch, status }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'lỗi');
+    const r = loadRemote();
+    if (r) { const it = r.orders.find(x => x.id === id); if (it) it.status = status; localStorage.setItem(LS_REMOTE, JSON.stringify(r)); }
+    const orders = loadOrders(); const lo = orders.find(x => x.id === id); if (lo) { lo.status = status; saveOrders(orders); }
+    renderList();
+    toast(status === DONE_STATUS ? '🚚 Đã chuyển sang Đã ship' : '✓ Đã cập nhật: ' + status);
+  } catch (e) { el.classList.remove('busy'); toast('Không cập nhật được trạng thái: ' + e.message, true); }
+}
 let statusBusy = false;
 // Danh sách đơn chưa hoàn thành đọc từ Google Sheet (dùng chung cho mọi máy), lưu tạm để mở app không mạng vẫn thấy.
 const loadRemote = () => { try { return JSON.parse(localStorage.getItem(LS_REMOTE)); } catch { return null; } };
@@ -615,6 +638,7 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&
 function renderList() {
   // Chỉ hiện đơn chưa hoàn thành: đơn đã chuyển "Đã ship" trên Google Sheet bị ẩn.
   const all = mergedItems();
+  const canSetStatus = !!loadRemote(); // chỉ khi Apps Script đã là bản mới (đọc được danh sách)
   currentItems = Object.fromEntries(all.map(o => [o.id, o]));
   const b = $('#countBadge'); b.textContent = all.length; b.classList.toggle('hide', !all.length);
   $('#countBadge2').textContent = all.length;
@@ -632,11 +656,13 @@ function renderList() {
     const d = new Date(o.ts);
     const when = o.ts ? `${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}` : '';
     return `<div class="order" data-id="${esc(o.id)}">
-      <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>${o.status ? `<span class="st ${o.status === 'Đã bọc' ? 'wrap' : 'new'}">${esc(o.status)}</span>` : ''}&nbsp; ${when}</span>
-      <span class="sync ${cls}">${txt}</span></div>
+      <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>&nbsp; ${when}</span>
+      ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">#${esc(o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
       <pre class="otext">${esc(o.text)}</pre>
       <div class="obtns"><button data-act="copy">Copy</button><button data-act="more">Mở rộng</button>
       ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}${o.remote ? '' : '<button class="del" data-act="del">Xoá</button>'}</div>
+      ${o.sync === 'ok' && canSetStatus ? `<div class="stsel">${STATUS_LIST.map((st, i) =>
+        `<button class="s${i}${(o.status || STATUS_LIST[0]) === st ? ' on' : ''}" data-status="${st}">${st}</button>`).join('')}</div>` : ''}
     </div>`;
   }).join('');
 }
@@ -687,6 +713,8 @@ document.addEventListener('click', e => {
   }
   const f = e.target.closest('[data-filter]');
   if (f) { filter = f.dataset.filter; $$('[data-filter]').forEach(b => b.classList.toggle('on', b === f)); renderList(); return; }
+  const stb = e.target.closest('.stsel [data-status]');
+  if (stb) return setStatus(stb.closest('.order').dataset.id, stb.dataset.status, stb.parentElement);
   const act = e.target.closest('[data-act]');
   if (act) {
     const id = act.closest('.order').dataset.id; const o = currentItems[id] || loadOrders().find(x => x.id === id);

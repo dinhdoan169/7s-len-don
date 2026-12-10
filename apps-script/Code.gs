@@ -16,6 +16,7 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     if (d.test) return json({ ok: true, test: true });
+    if (d.action === 'setStatus') return setStatus_(d);
     const name = SHEET_BY_BRANCH[d.branch];
     if (!name) return json({ ok: false, error: 'Chi nhánh không hợp lệ: ' + d.branch });
     const sh = getSheet_(name);
@@ -63,6 +64,22 @@ function doGet(e) {
     });
   });
   return action === 'list' ? json({ ok: true, orders: orders }) : json({ ok: true, statuses: statuses });
+}
+
+// Đổi trạng thái 1 đơn theo mã đơn (cột B) → ghi vào cột A.
+function setStatus_(d) {
+  if (STATUSES.indexOf(d.status) === -1) return json({ ok: false, error: 'Trạng thái không hợp lệ: ' + d.status });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const names = d.branch && SHEET_BY_BRANCH[d.branch] ? [SHEET_BY_BRANCH[d.branch]]
+    : Object.keys(SHEET_BY_BRANCH).map(function (b) { return SHEET_BY_BRANCH[b]; });
+  for (let i = 0; i < names.length; i++) {
+    const sh = ss.getSheetByName(names[i]);
+    if (!sh || sh.getLastRow() < 2) continue;
+    const ids = sh.getRange(2, 2, sh.getLastRow() - 1, 1).getDisplayValues().flat();
+    const idx = ids.indexOf(String(d.id));
+    if (idx !== -1) { sh.getRange(idx + 2, 1).setValue(d.status); return json({ ok: true }); }
+  }
+  return json({ ok: false, error: 'Không tìm thấy đơn ' + d.id });
 }
 
 function getSheet_(name) {
