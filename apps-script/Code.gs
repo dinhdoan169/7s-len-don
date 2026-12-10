@@ -1,0 +1,51 @@
+/**
+ * Apps Script nhận đơn từ ứng dụng "Lên đơn lẻ 7senses" và ghi vào Google Sheet.
+ * Cài đặt: Tiện ích mở rộng → Apps Script → dán file này → Triển khai → Ứng dụng web
+ * (Thực thi với: Tôi, Quyền truy cập: Bất kỳ ai) → copy URL /exec vào app.
+ */
+const SHEET_NAME = 'Đơn lẻ';
+const HEADERS = ['Mã đơn', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
+  'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
+  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy'];
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.test) return json({ ok: true, test: true });
+    const sh = getSheet_();
+    // Chống ghi trùng khi app gửi lại (retry) cùng một mã đơn.
+    const last = sh.getLastRow();
+    if (last > 1) {
+      const ids = sh.getRange(2, 1, last - 1, 1).getValues().flat();
+      if (ids.indexOf(d.id) !== -1) return json({ ok: true, duplicate: true });
+    }
+    sh.appendRow([d.id, d.createdAt, d.branch, d.staff, d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
+      d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
+      d.paymentType, d.paymentPartAmount, d.notes, d.text]);
+    return json({ ok: true });
+  } catch (err) {
+    return json({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function doGet() { return json({ ok: true, app: '7senses' }); }
+
+function getSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_NAME);
+    sh.appendRow(HEADERS);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold').setBackground('#f2f2f7');
+  }
+  return sh;
+}
+
+function json(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}

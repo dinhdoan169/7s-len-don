@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Lên đơn lẻ 7senses</title>
+<meta name="theme-color" content="#f2f2f7">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Lên đơn 7S">
+<style>
+:root{
+  --bg:#f2f2f7;--card:#fff;--text:#1c1c1e;--sub:#8e8e93;--sep:#e5e5ea;--fill:#e9e9ee;
+  --blue:#007aff;--red:#ff3b30;--green:#34c759;--orange:#ff9500;--radius:12px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+.app{max-width:24rem;margin:0 auto;min-height:100vh;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+h1{font-size:28px;font-weight:700;letter-spacing:-.4px;margin:6px 4px 12px}
+/* segmented */
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin-bottom:16px;position:sticky;top:calc(env(safe-area-inset-top) + 4px);z-index:5;box-shadow:0 0 0 6px var(--bg)}
+.seg button{flex:1;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;padding:7px 4px;border-radius:7px;color:var(--text);display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
+.badge{background:var(--red);color:#fff;border-radius:10px;font-size:12px;font-weight:600;min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center}
+/* sections */
+.sec-title{font-size:13px;text-transform:uppercase;color:var(--sub);margin:18px 16px 6px;letter-spacing:.2px}
+.card{background:var(--card);border-radius:var(--radius);padding:4px 0;overflow:hidden}
+.row{padding:10px 16px;position:relative}
+.row+.row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.lbl{font-size:13px;color:var(--sub);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.req{color:var(--red)}
+input[type=text],input[type=tel],input[type=number],input[type=url],textarea{
+  width:100%;border:0;background:var(--bg);border-radius:10px;padding:10px 12px;font:inherit;color:var(--text);outline:none;resize:none;-webkit-appearance:none}
+input:focus,textarea:focus{box-shadow:0 0 0 2px rgba(0,122,255,.35)}
+textarea{min-height:76px}
+.err{box-shadow:0 0 0 2px rgba(255,59,48,.5)!important}
+.chips{display:grid;gap:6px}
+.chips.c2{grid-template-columns:1fr 1fr}.chips.c3{grid-template-columns:repeat(3,1fr)}
+.chip{border:0;background:var(--bg);border-radius:9px;padding:9px 6px;font:inherit;font-size:14px;color:var(--text);font-weight:500}
+.chip.on{background:var(--blue);color:#fff}
+.money{display:flex;gap:6px;align-items:center}
+.money input{flex:1;min-width:0}
+.money .unit{color:var(--sub);font-weight:600;width:14px}
+.quick{border:0;background:rgba(0,122,255,.1);color:var(--blue);border-radius:9px;padding:10px 10px;font:inherit;font-size:14px;font-weight:600;white-space:nowrap}
+.total{margin:14px 0 0;border-radius:var(--radius);padding:14px 16px;background:linear-gradient(135deg,#007aff,#5856d6);color:#fff;display:flex;justify-content:space-between;align-items:center}
+.total small{opacity:.85;font-size:12px;display:block}
+.total b{font-size:26px;letter-spacing:-.3px}
+.switch-row{display:flex;justify-content:space-between;align-items:center}
+.switch{position:relative;width:51px;height:31px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:#e9e9eb;border-radius:31px;transition:.2s}
+.switch span::after{content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;background:#fff;border-radius:50%;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:.2s}
+.switch input:checked+span{background:var(--green)}
+.switch input:checked+span::after{transform:translateX(20px)}
+.hide{display:none!important}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.btn{border:0;border-radius:var(--radius);padding:15px 10px;font:inherit;font-size:17px;font-weight:600;color:#fff}
+.btn:active,.chip:active,.quick:active{opacity:.7}
+.btn.hn{background:var(--red)}.btn.sg{background:var(--green)}
+.btn.ghost{background:#fff;color:var(--blue);font-size:15px;padding:12px}
+.btn.danger{background:#fff;color:var(--red);font-size:15px;padding:12px}
+.reset{display:block;margin:12px auto 0;border:0;background:none;color:var(--sub);font:inherit;font-size:14px}
+/* list */
+.toolbar{display:flex;gap:8px;margin-bottom:10px}
+.toolbar input{background:var(--fill)}
+.filters{display:flex;gap:6px;margin-bottom:12px}
+.filters .chip{flex:1;background:var(--fill);padding:7px 4px;font-size:13px}
+.filters .chip.on{background:var(--text);color:#fff}
+.order{background:#fff;border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+.ohead{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub);margin-bottom:8px}
+.tag{font-weight:700;font-size:12px;padding:3px 8px;border-radius:6px;color:#fff}
+.tag.HN{background:var(--red)}.tag.SG{background:var(--green)}
+.sync{font-size:12px;font-weight:600}
+.sync.ok{color:var(--green)}.sync.fail{color:var(--red)}.sync.pending{color:var(--orange)}.sync.off{color:var(--sub)}
+.otext{white-space:pre-wrap;font-size:14px;background:var(--bg);border-radius:9px;padding:10px;max-height:9.5em;overflow:hidden;position:relative;font-family:inherit;margin:0}
+.otext.open{max-height:none}
+.obtns{display:flex;gap:6px;margin-top:8px}
+.obtns button{flex:1;border:0;background:var(--bg);border-radius:8px;padding:8px 4px;font:inherit;font-size:13px;font-weight:600;color:var(--blue)}
+.obtns button.del{color:var(--red)}
+.empty{text-align:center;color:var(--sub);padding:50px 20px}
+.empty div{font-size:44px;margin-bottom:8px}
+/* footer */
+footer{margin-top:28px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;font-size:13px}
+footer button,footer a{border:0;background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-size:13px;color:var(--text);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sub)}
+.dot.on{background:var(--green)}.dot.off{background:var(--orange)}
+.ver{width:100%;text-align:center;color:var(--sub);font-size:11px;margin-top:4px}
+/* modal */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:fade .2s}
+.sheet{background:var(--bg);width:100%;max-width:24rem;border-radius:14px 14px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom) + 20px);max-height:92vh;overflow:auto;animation:up .25s ease-out}
+.grab{width:36px;height:5px;border-radius:3px;background:#c7c7cc;margin:0 auto 10px}
+.sheet h2{font-size:20px;margin:4px 0 4px}
+.hint{font-size:13px;color:var(--sub);margin:4px 4px 0}
+.hint ol{padding-left:18px;margin:6px 0}
+.hint code{background:#fff;padding:1px 4px;border-radius:4px;font-size:12px}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);background:rgba(28,28,30,.92);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;font-weight:500;z-index:99;max-width:90%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.2);animation:fade .2s}
+.toast.bad{background:rgba(255,59,48,.95)}
+.preview{white-space:pre-wrap;background:#fff;border-radius:12px;padding:12px;font-size:14px;margin:10px 0;font-family:inherit}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Lên đơn lẻ 7senses</h1>
+
+  <div class="seg" role="tablist">
+    <button id="tabFormBtn" class="on" data-tab="form">Tạo đơn nhãn</button>
+    <button id="tabListBtn" data-tab="list">Danh sách đơn hàng <span class="badge hide" id="countBadge">0</span></button>
+  </div>
+
+  <!-- ============ TAB 1: FORM ============ -->
+  <section id="tab-form">
+    <div class="sec-title">Sản phẩm &amp; Giao nhận</div>
+    <div class="card">
+      <div class="row">
+        <div class="lbl"><span>Sản phẩm yêu cầu <span class="req">*</span></span></div>
+        <textarea id="productInfo" placeholder="VD: Bó hồng đỏ 20 bông + gấu bông"></textarea>
+      </div>
+      <div class="row">
+        <div class="lbl">Phạm vi giao vận</div>
+        <div class="chips c2" data-group="destination"></div>
+      </div>
+      <div class="row nonShopee">
+        <div class="lbl"><span>Số điện thoại <span class="req">*</span></span></div>
+        <input id="phone" type="tel" inputmode="tel" placeholder="09xx xxx xxx">
+      </div>
+      <div class="row nonShopee">
+        <div class="lbl"><span>Địa chỉ nhận hàng <span class="req">*</span></span><span style="font-size:11px">Dán kèm SĐT sẽ tự tách</span></div>
+        <textarea id="address" placeholder="Số nhà, đường, phường, quận…"></textarea>
+      </div>
+    </div>
+
+    <div class="sec-title">Dịch vụ kèm theo &amp; Vận chuyển</div>
+    <div class="card">
+      <div class="row">
+        <div class="lbl">Thông điệp ẩn</div>
+        <div class="chips c3" data-group="hiddenMessage"></div>
+        <textarea id="hiddenMessageCustomText" class="hide" style="margin-top:8px;min-height:60px" placeholder="Nội dung thông điệp ẩn…"></textarea>
+      </div>
+      <div class="row">
+        <div class="lbl">Thiệp quà tặng</div>
+        <div class="chips c3" data-group="card"></div>
+        <textarea id="cardCustomText" class="hide" style="margin-top:8px;min-height:60px" placeholder="Lời chúc trên thiệp…"></textarea>
+      </div>
+      <div class="row nonShopee">
+        <div class="lbl">Hình thức vận chuyển</div>
+        <div class="chips c3" data-group="shipType"></div>
+      </div>
+    </div>
+
+    <div class="sec-title">Chi phí, Thanh toán &amp; Ghi chú</div>
+    <div class="card">
+      <div class="row">
+        <div class="lbl">Tiền hàng (K)</div>
+        <div class="money">
+          <input id="amount" type="number" inputmode="decimal" placeholder="0"><span class="unit">K</span>
+          <button class="quick" data-set="amount" data-val="380">380k</button>
+          <button class="quick" data-set="amount" data-val="580">580k</button>
+        </div>
+      </div>
+      <div class="row nonShopee">
+        <div class="lbl">Phí ship (K)</div>
+        <div class="money">
+          <input id="shipFee" type="number" inputmode="decimal" placeholder="0"><span class="unit">K</span>
+          <button class="quick" data-set="shipFee" data-val="30">30k</button>
+          <button class="quick" data-set="shipFee" data-val="0">Free</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="total">
+      <div><small>Tổng thanh toán</small><small id="totalNote">Tiền hàng + Phí ship</small></div>
+      <b id="totalVal">0k</b>
+    </div>
+
+    <div class="card nonShopee" style="margin-top:14px">
+      <div class="row">
+        <div class="lbl">Phương thức thanh toán</div>
+        <div class="chips c3" data-group="paymentType"></div>
+        <div id="partWrap" class="money hide" style="margin-top:8px">
+          <input id="paymentPartAmount" type="number" inputmode="decimal" placeholder="Số tiền cần thu COD"><span class="unit">K</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="row">
+        <div class="switch-row">
+          <span>Ghi chú</span>
+          <label class="switch"><input type="checkbox" id="notesEnabled"><span></span></label>
+        </div>
+        <textarea id="notesText" class="hide" style="margin-top:8px;min-height:60px" placeholder="Nội dung ghi chú…"></textarea>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn hn" data-send="HN">Đơn HN 🔴</button>
+      <button class="btn sg" data-send="SG">Đơn SG 🟢</button>
+    </div>
+    <button class="reset" id="resetBtn">Xoá trắng biểu mẫu</button>
+  </section>
+
+  <!-- ============ TAB 2: LIST ============ -->
+  <section id="tab-list" class="hide">
+    <div class="toolbar"><input id="search" type="text" placeholder="🔍 Tìm SĐT, sản phẩm, địa chỉ…"></div>
+    <div class="filters">
+      <button class="chip on" data-filter="ALL">Tất cả</button>
+      <button class="chip" data-filter="HN">HN 🔴</button>
+      <button class="chip" data-filter="SG">SG 🟢</button>
+      <button class="chip" data-filter="FAIL">Lỗi sync</button>
+    </div>
+    <div id="orderList"></div>
+    <div class="actions" id="listActions">
+      <button class="btn ghost" id="syncAllBtn">↻ Đồng bộ lại</button>
+      <button class="btn danger" id="clearAllBtn">Xoá tất cả</button>
+    </div>
+  </section>
+
+  <footer>
+    <button id="cfgBtn"><span class="dot" id="cfgDot"></span><span>Google Sheets: <b id="cfgState">Chưa cài</b></span></button>
+    <a id="sheetLink" href="#" target="_blank" rel="noopener">📊 Xem Google Sheet</a>
+    <div class="ver">7senses · lưu cục bộ trên thiết bị</div>
+  </footer>
+</div>
+
+<template id="cfgTpl">
+  <div class="mask" id="cfgMask">
+    <div class="sheet">
+      <div class="grab"></div>
+      <h2>Cấu hình Google Sheets</h2>
+      <p class="hint">Đơn sẽ tự động ghi vào Google Sheet qua Apps Script Web App.</p>
+      <div class="sec-title">Kết nối</div>
+      <div class="card">
+        <div class="row"><div class="lbl">Apps Script Web App URL</div>
+          <input id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec"></div>
+        <div class="row"><div class="lbl">Link Google Sheet (để mở nhanh)</div>
+          <input id="cfgSheet" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"></div>
+        <div class="row"><div class="lbl">Tên nhân viên (tuỳ chọn)</div>
+          <input id="cfgStaff" type="text" placeholder="VD: Lan"></div>
+      </div>
+      <div class="hint">
+        <b>Cách cài đặt:</b>
+        <ol>
+          <li>Mở Google Sheet → <i>Tiện ích mở rộng → Apps Script</i>.</li>
+          <li>Dán nội dung file <code>apps-script/Code.gs</code> đi kèm, bấm Lưu.</li>
+          <li><i>Triển khai → Tùy chọn triển khai mới → Ứng dụng web</i>; Thực thi với: <b>Tôi</b>; Quyền truy cập: <b>Bất kỳ ai</b>.</li>
+          <li>Sao chép URL kết thúc bằng <code>/exec</code> dán vào ô trên.</li>
+        </ol>
+      </div>
+      <div class="actions">
+        <button class="btn ghost" id="cfgTest">Gửi thử</button>
+        <button class="btn sg" id="cfgSave" style="background:var(--blue)">Lưu</button>
+      </div>
+      <button class="reset" id="cfgClose">Đóng</button>
+    </div>
+  </div>
+</template>
+
+<script>
+/* ================= CONFIG / OPTIONS ================= */
+const OPTS = {
+  destination: [['noithanh','Nội thành'],['tinhthanh','Tỉnh thành'],['shopee','Shopee'],['shopee_hoatoc','Shopee hỏa tốc']],
+  hiddenMessage: [['none','Không'],['quen','Ẩn quen'],['custom','Viết riêng']],
+  card: [['none','Không'],['chat','Gửi chat'],['custom','Viết thiệp']],
+  shipType: [['tuy','Tuỳ'],['HT','HT'],['TK1h','TK1h'],['TK2h','TK2h'],['SR','SR'],['ĐG','ĐG']],
+  paymentType: [['COD','COD'],['CK','Chuyển khoản'],['COD1P','COD 1 phần']],
+};
+const DEFAULTS = { destination:'noithanh', hiddenMessage:'none', card:'none', shipType:'tuy', paymentType:'COD' };
+const LS_ORDERS = '7s_orders', LS_CFG = '7s_config';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const state = { ...DEFAULTS };
+let filter = 'ALL';
+
+/* ================= STORAGE ================= */
+const loadOrders = () => { try { return JSON.parse(localStorage.getItem(LS_ORDERS)) || []; } catch { return []; } };
+const saveOrders = o => localStorage.setItem(LS_ORDERS, JSON.stringify(o));
+const loadCfg = () => { try { return JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch { return {}; } };
+const saveCfg = c => localStorage.setItem(LS_CFG, JSON.stringify(c));
+
+/* ================= UI HELPERS ================= */
+function toast(msg, bad) {
+  $$('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+function haptic(){ if (navigator.vibrate) navigator.vibrate(15); }
+const isShopee = () => state.destination === 'shopee' || state.destination === 'shopee_hoatoc';
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+const fmtK = n => (Math.round(n * 100) / 100).toLocaleString('vi-VN') + 'k';
+const label = (g, v) => (OPTS[g].find(o => o[0] === v) || [, v])[1];
+
+function renderChips() {
+  $$('[data-group]').forEach(box => {
+    const g = box.dataset.group;
+    box.innerHTML = OPTS[g].map(([v, l]) => `<button class="chip${state[g] === v ? ' on' : ''}" data-v="${v}">${l}</button>`).join('');
+  });
+}
+function applyVisibility() {
+  const sp = isShopee();
+  $$('.nonShopee').forEach(el => el.classList.toggle('hide', sp));
+  $('#hiddenMessageCustomText').classList.toggle('hide', state.hiddenMessage !== 'custom');
+  $('#cardCustomText').classList.toggle('hide', state.card !== 'custom');
+  $('#partWrap').classList.toggle('hide', state.paymentType !== 'COD1P');
+  $('#notesText').classList.toggle('hide', !$('#notesEnabled').checked);
+  $('#totalNote').textContent = sp ? 'Đơn Shopee: chỉ tính tiền hàng' : 'Tiền hàng + Phí ship';
+  updateTotal();
+}
+function updateTotal() {
+  const t = num($('#amount').value) + (isShopee() ? 0 : num($('#shipFee').value));
+  $('#totalVal').textContent = fmtK(t);
+}
+
+/* ================= PHONE EXTRACTION ================= */
+// Finds a VN phone (+84 / 84 / 0…) of 9–12 digits (separators allowed) inside text.
+const PHONE_RE = /(?:\+?84|0)(?:[\s.\-]?\d){8,11}(?!\d)/;
+function normalizePhone(raw) {
+  let d = raw.replace(/\D/g, '');
+  if (d.startsWith('84')) d = '0' + d.slice(2);
+  return d;
+}
+function extractPhone(text) {
+  const re = new RegExp(PHONE_RE.source, 'g'); let m;
+  while ((m = re.exec(text))) {
+    const before = text[m.index - 1];
+    if (before && /\d/.test(before)) continue;           // part of a longer number
+    const phone = normalizePhone(m[0]);
+    if (phone.length < 9 || phone.length > 12) continue;
+    let rest = text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length);
+    rest = rest
+      .replace(/(?:sđt|sdt|đt|dt|phone|tel|số điện thoại)\s*[:.]?\s*(?=[\s,;|\-–/]|$)/gi, ' ')
+      .replace(/\s*([,;|/\-–])\s*(?:[,;|/\-–]\s*)+/g, '$1 ')
+      .replace(/^[\s,;|/\-–:.]+|[\s,;|/\-–:]+$/g, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n\s*\n/g, '\n')
+      .trim();
+    return { phone, address: rest };
+  }
+  return null;
+}
+function tryAutoPhone() {
+  const ph = $('#phone'), ad = $('#address');
+  if (ph.value.trim()) return;
+  const r = extractPhone(ad.value);
+  if (r) { ph.value = r.phone; ad.value = r.address; ph.classList.remove('err'); toast('📞 Đã tự tách SĐT: ' + r.phone); }
+}
+
+/* ================= BUILD ORDER ================= */
+function readForm() {
+  const sp = isShopee();
+  return {
+    productInfo: $('#productInfo').value.trim(),
+    destination: state.destination,
+    phone: sp ? '' : $('#phone').value.trim(),
+    address: sp ? '' : $('#address').value.trim(),
+    hiddenMessage: state.hiddenMessage,
+    hiddenMessageCustomText: state.hiddenMessage === 'custom' ? $('#hiddenMessageCustomText').value.trim() : '',
+    card: state.card,
+    cardCustomText: state.card === 'custom' ? $('#cardCustomText').value.trim() : '',
+    shipType: sp ? DEFAULTS.shipType : state.shipType,
+    amount: num($('#amount').value),
+    shipFee: sp ? 0 : num($('#shipFee').value),
+    paymentType: sp ? '' : state.paymentType,
+    paymentPartAmount: !sp && state.paymentType === 'COD1P' ? num($('#paymentPartAmount').value) : 0,
+    notesEnabled: $('#notesEnabled').checked,
+    notesText: $('#notesEnabled').checked ? $('#notesText').value.trim() : '',
+  };
+}
+function validate(o) {
+  $$('.err').forEach(e => e.classList.remove('err'));
+  const fail = (sel, msg) => { const el = $(sel); el.classList.add('err'); el.focus(); toast(msg, true); return false; };
+  if (!o.productInfo) return fail('#productInfo', 'Vui lòng nhập thông tin đơn sản phẩm.');
+  if (!isShopee()) {
+    if (!o.phone) return fail('#phone', 'Vui lòng nhập số điện thoại.');
+    if (!o.address) return fail('#address', 'Vui lòng nhập địa chỉ nhận hàng.');
+  }
+  if (o.hiddenMessage === 'custom' && !o.hiddenMessageCustomText) return fail('#hiddenMessageCustomText', 'Vui lòng nhập nội dung thông điệp ẩn.');
+  if (o.card === 'custom' && !o.cardCustomText) return fail('#cardCustomText', 'Vui lòng nhập lời chúc trên thiệp.');
+  if (o.paymentType === 'COD1P' && !o.paymentPartAmount) return fail('#paymentPartAmount', 'Vui lòng nhập số tiền cần thu COD.');
+  if (o.notesEnabled && !o.notesText) return fail('#notesText', 'Vui lòng nhập nội dung ghi chú.');
+  return true;
+}
+function totalOf(o) { return o.amount + (o.destination.startsWith('shopee') ? 0 : o.shipFee); }
+function paymentLabel(o) {
+  if (!o.paymentType) return '';
+  if (o.paymentType === 'COD') return 'COD ' + fmtK(totalOf(o));
+  if (o.paymentType === 'CK') return 'Đã CK';
+  return 'COD 1 phần – thu ' + fmtK(o.paymentPartAmount);
+}
+function buildText(o, branch) {
+  const sp = o.destination.startsWith('shopee');
+  const L = [];
+  L.push(`${branch === 'HN' ? '🔴 ĐƠN HN' : '🟢 ĐƠN SG'} – ${label('destination', o.destination)}`);
+  L.push(`📦 SP: ${o.productInfo}`);
+  if (!sp) {
+    L.push(`📞 SĐT: ${o.phone}`);
+    L.push(`🏠 Đ/c: ${o.address}`);
+  }
+  if (o.hiddenMessage === 'quen') L.push('🤫 Thông điệp ẩn: Ẩn quen');
+  if (o.hiddenMessage === 'custom') L.push(`🤫 Thông điệp ẩn: ${o.hiddenMessageCustomText}`);
+  if (o.card === 'chat') L.push('💌 Thiệp: Sẽ gửi mess');
+  if (o.card === 'custom') L.push(`💌 Thiệp: ${o.cardCustomText}`);
+  if (!sp) L.push(`🛵 Ship: ${label('shipType', o.shipType)}`);
+  if (sp) {
+    L.push(`💰 Tiền hàng: ${fmtK(o.amount)}`);
+  } else {
+    L.push(`💰 Tiền hàng: ${fmtK(o.amount)} + ship ${o.shipFee ? fmtK(o.shipFee) : 'Free'} = ${fmtK(totalOf(o))}`);
+    L.push(`💳 TT: ${paymentLabel(o)}`);
+  }
+  if (o.notesEnabled) L.push(`📝 Ghi chú: ${o.notesText}`);
+  return L.join('\n');
+}
+
+/* ================= CLIPBOARD ================= */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); return ok;
+  }
+}
+
+/* ================= GOOGLE SHEETS SYNC ================= */
+function sheetPayload(o) {
+  return {
+    id: o.id, createdAt: new Date(o.createdAt).toLocaleString('vi-VN'), branch: o.branch,
+    staff: loadCfg().staff || '',
+    productInfo: o.productInfo, destination: label('destination', o.destination),
+    phone: o.phone, address: o.address,
+    hiddenMessage: o.hiddenMessage === 'custom' ? o.hiddenMessageCustomText : (o.hiddenMessage === 'quen' ? 'Ẩn quen' : ''),
+    card: o.card === 'custom' ? o.cardCustomText : (o.card === 'chat' ? 'Sẽ gửi mess' : ''),
+    shipType: o.destination.startsWith('shopee') ? '' : label('shipType', o.shipType),
+    amount: o.amount, shipFee: o.shipFee, total: totalOf(o),
+    paymentType: o.paymentType ? label('paymentType', o.paymentType) : '',
+    paymentPartAmount: o.paymentPartAmount || '',
+    notes: o.notesText, text: o.text,
+  };
+}
+async function postToSheet(payload) {
+  const url = loadCfg().url; if (!url) throw new Error('nocfg');
+  // text/plain keeps it a "simple" CORS request (no preflight) which Apps Script accepts.
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || j.ok === false) throw new Error(j.error || 'HTTP ' + res.status);
+}
+async function syncOrder(id, quiet) {
+  const orders = loadOrders(); const o = orders.find(x => x.id === id); if (!o) return;
+  if (!loadCfg().url) { o.sync = 'off'; saveOrders(orders); renderList(); return; }
+  o.sync = 'pending'; saveOrders(orders); renderList();
+  let st = 'ok';
+  try { await postToSheet(sheetPayload(o)); }
+  catch (e) { st = 'fail'; if (!quiet) toast('⚠️ Chưa đồng bộ được Google Sheets – thử lại trong danh sách', true); }
+  const fresh = loadOrders(); const f = fresh.find(x => x.id === id);
+  if (f) { f.sync = st; saveOrders(fresh); renderList(); }
+  return st;
+}
+
+/* ================= SEND ================= */
+async function send(branch) {
+  const o = readForm();
+  if (!validate(o)) return;
+  haptic();
+  const order = { ...o, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), branch, createdAt: Date.now(), sync: loadCfg().url ? 'pending' : 'off' };
+  order.text = buildText(order, branch);
+  const copied = await copyText(order.text);
+  const orders = loadOrders(); orders.unshift(order); saveOrders(orders);
+  renderList(); resetForm();
+  toast(copied ? `✅ Đã copy đơn ${branch} & lưu vào danh sách` : `Đã lưu đơn ${branch} (không copy được – mở Danh sách để copy)`, !copied);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (order.sync === 'pending') syncOrder(order.id);
+}
+function resetForm() {
+  Object.assign(state, DEFAULTS);
+  ['productInfo','phone','address','hiddenMessageCustomText','cardCustomText','amount','shipFee','paymentPartAmount','notesText'].forEach(id => $('#' + id).value = '');
+  $('#notesEnabled').checked = false;
+  $$('.err').forEach(e => e.classList.remove('err'));
+  renderChips(); applyVisibility();
+}
+
+/* ================= LIST ================= */
+const SYNC_LBL = { ok: ['ok','✓ Đã sync'], fail: ['fail','✕ Lỗi sync'], pending: ['pending','… Đang sync'], off: ['off','Chưa sync'] };
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+function renderList() {
+  const all = loadOrders();
+  const b = $('#countBadge'); b.textContent = all.length; b.classList.toggle('hide', !all.length);
+  const q = $('#search').value.trim().toLowerCase();
+  const list = all.filter(o =>
+    (filter === 'ALL' || o.branch === filter || (filter === 'FAIL' && (o.sync === 'fail' || o.sync === 'off'))) &&
+    (!q || o.text.toLowerCase().includes(q)));
+  $('#listActions').classList.toggle('hide', !all.length);
+  if (!list.length) {
+    $('#orderList').innerHTML = `<div class="empty"><div>🗂️</div>${all.length ? 'Không có đơn phù hợp' : 'Chưa có đơn hàng nào.<br>Tạo đơn ở tab “Tạo đơn nhãn”.'}</div>`;
+    return;
+  }
+  $('#orderList').innerHTML = list.map(o => {
+    const [cls, txt] = SYNC_LBL[o.sync] || SYNC_LBL.off;
+    const d = new Date(o.createdAt);
+    return `<div class="order" data-id="${o.id}">
+      <div class="ohead"><span><span class="tag ${o.branch}">${o.branch}</span>&nbsp; ${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</span>
+      <span class="sync ${cls}">${txt}</span></div>
+      <pre class="otext">${esc(o.text)}</pre>
+      <div class="obtns"><button data-act="copy">Copy</button><button data-act="more">Mở rộng</button>
+      ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}<button class="del" data-act="del">Xoá</button></div>
+    </div>`;
+  }).join('');
+}
+
+/* ================= CONFIG MODAL ================= */
+function renderCfgState() {
+  const c = loadCfg(); const on = !!c.url;
+  $('#cfgState').textContent = on ? 'Đã cài' : 'Chưa cài';
+  $('#cfgDot').className = 'dot ' + (on ? 'on' : 'off');
+  const link = $('#sheetLink');
+  link.href = c.sheet || '#'; link.style.opacity = c.sheet ? 1 : .5;
+}
+function openCfg() {
+  document.body.appendChild($('#cfgTpl').content.cloneNode(true));
+  const c = loadCfg(); $('#cfgUrl').value = c.url || ''; $('#cfgSheet').value = c.sheet || ''; $('#cfgStaff').value = c.staff || '';
+  const close = () => $('#cfgMask').remove();
+  $('#cfgMask').addEventListener('click', e => { if (e.target.id === 'cfgMask') close(); });
+  $('#cfgClose').onclick = close;
+  const collect = () => ({ url: $('#cfgUrl').value.trim(), sheet: $('#cfgSheet').value.trim(), staff: $('#cfgStaff').value.trim() });
+  $('#cfgSave').onclick = () => {
+    const n = collect();
+    if (n.url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(n.url)) { $('#cfgUrl').classList.add('err'); return toast('URL Web App không hợp lệ', true); }
+    saveCfg(n); renderCfgState(); close(); toast('Đã lưu cấu hình');
+  };
+  $('#cfgTest').onclick = async () => {
+    const n = collect(); if (!n.url) return toast('Nhập Web App URL trước', true);
+    const prev = loadCfg(); saveCfg({ ...prev, url: n.url });
+    try { await postToSheet({ test: true, createdAt: new Date().toLocaleString('vi-VN'), staff: n.staff }); toast('✅ Kết nối thành công'); }
+    catch (e) { toast('❌ Lỗi kết nối: ' + e.message, true); }
+    saveCfg(prev);
+  };
+}
+
+/* ================= EVENTS ================= */
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-group] .chip');
+  if (chip) { const g = chip.parentElement.dataset.group; state[g] = chip.dataset.v; renderChips(); applyVisibility(); haptic(); return; }
+  const q = e.target.closest('[data-set]');
+  if (q) { $('#' + q.dataset.set).value = q.dataset.val; updateTotal(); haptic(); return; }
+  const s = e.target.closest('[data-send]'); if (s) return send(s.dataset.send);
+  const tab = e.target.closest('[data-tab]');
+  if (tab) {
+    $$('.seg button').forEach(b => b.classList.toggle('on', b === tab));
+    $('#tab-form').classList.toggle('hide', tab.dataset.tab !== 'form');
+    $('#tab-list').classList.toggle('hide', tab.dataset.tab !== 'list');
+    if (tab.dataset.tab === 'list') renderList();
+    return;
+  }
+  const f = e.target.closest('[data-filter]');
+  if (f) { filter = f.dataset.filter; $$('[data-filter]').forEach(b => b.classList.toggle('on', b === f)); renderList(); return; }
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const id = act.closest('.order').dataset.id; const o = loadOrders().find(x => x.id === id);
+    if (act.dataset.act === 'copy') copyText(o.text).then(ok => toast(ok ? '📋 Đã copy đơn' : 'Không copy được', !ok));
+    if (act.dataset.act === 'more') { const p = act.closest('.order').querySelector('.otext'); p.classList.toggle('open'); act.textContent = p.classList.contains('open') ? 'Thu gọn' : 'Mở rộng'; }
+    if (act.dataset.act === 'sync') { if (!loadCfg().url) { toast('Chưa cài Google Sheets', true); openCfg(); } else syncOrder(id).then(st => st === 'ok' && toast('✅ Đã đồng bộ')); }
+    if (act.dataset.act === 'del' && confirm('Xoá đơn này khỏi thiết bị?')) { saveOrders(loadOrders().filter(x => x.id !== id)); renderList(); }
+  }
+});
+$('#notesEnabled').addEventListener('change', applyVisibility);
+['amount','shipFee'].forEach(id => $('#' + id).addEventListener('input', updateTotal));
+$('#address').addEventListener('paste', () => setTimeout(tryAutoPhone, 0));
+$('#address').addEventListener('input', tryAutoPhone);
+$('#resetBtn').onclick = () => { if (confirm('Xoá trắng toàn bộ biểu mẫu?')) resetForm(); };
+$('#search').addEventListener('input', renderList);
+$('#cfgBtn').onclick = openCfg;
+$('#sheetLink').addEventListener('click', e => { if (!loadCfg().sheet) { e.preventDefault(); toast('Chưa có link Google Sheet – mở Cấu hình để thêm', true); } });
+$('#clearAllBtn').onclick = () => { if (confirm('Xoá TOÀN BỘ lịch sử đơn trên thiết bị này?')) { saveOrders([]); renderList(); } };
+$('#syncAllBtn').onclick = async () => {
+  if (!loadCfg().url) { toast('Chưa cài Google Sheets', true); return openCfg(); }
+  const pend = loadOrders().filter(o => o.sync !== 'ok').reverse();
+  if (!pend.length) return toast('Tất cả đơn đã được đồng bộ');
+  let ok = 0; for (const o of pend) if (await syncOrder(o.id, true) === 'ok') ok++;
+  toast(`Đồng bộ ${ok}/${pend.length} đơn`, ok < pend.length);
+};
+
+/* ================= INIT ================= */
+// Orders stuck in "pending" (app closed mid-sync) become "fail" so they can be retried.
+saveOrders(loadOrders().map(o => o.sync === 'pending' ? { ...o, sync: 'fail' } : o));
+renderChips(); applyVisibility(); renderList(); renderCfgState();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
