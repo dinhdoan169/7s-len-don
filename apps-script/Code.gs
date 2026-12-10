@@ -3,7 +3,8 @@
  * Cài đặt: Tiện ích mở rộng → Apps Script → dán file này → Triển khai → Ứng dụng web
  * (Thực thi với: Tôi, Quyền truy cập: Bất kỳ ai) → copy URL /exec vào app.
  */
-const SHEET_NAME = 'Đơn lẻ';
+// Mỗi chi nhánh một tab: đơn HN vào tab "Hà Nội", đơn SG vào tab "Sài Gòn".
+const SHEET_BY_BRANCH = { HN: 'Hà Nội', SG: 'Sài Gòn' };
 const HEADERS = ['Mã đơn', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
   'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
   'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy'];
@@ -14,7 +15,9 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     if (d.test) return json({ ok: true, test: true });
-    const sh = getSheet_();
+    const name = SHEET_BY_BRANCH[d.branch];
+    if (!name) return json({ ok: false, error: 'Chi nhánh không hợp lệ: ' + d.branch });
+    const sh = getSheet_(name);
     // Chống ghi trùng khi app gửi lại (retry) cùng một mã đơn.
     const last = sh.getLastRow();
     if (last > 1) {
@@ -34,11 +37,11 @@ function doPost(e) {
 
 function doGet() { return json({ ok: true, app: '7senses' }); }
 
-function getSheet_() {
+function getSheet_(name) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(SHEET_NAME);
+  let sh = ss.getSheetByName(name);
   if (!sh) {
-    sh = ss.insertSheet(SHEET_NAME);
+    sh = ss.insertSheet(name);
     sh.appendRow(HEADERS);
     sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold').setBackground('#f2f2f7');
