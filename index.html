@@ -126,7 +126,7 @@ footer button,footer a{border:0;background:#fff;border-radius:20px;padding:8px 1
       <div class="row">
         <div class="lbl">Phạm vi giao vận</div>
         <div class="chips dest" data-group="destination"></div>
-        <div id="shopeeNote" class="hide" style="margin-top:8px;font-size:13px;color:#e65100;background:#fff3e0;border-radius:9px;padding:8px 10px">🛍️ Đơn Shopee: SĐT, địa chỉ, vận chuyển, phí ship và thanh toán sẽ tự ghi là <b>Shopee</b>.</div>
+        <div id="shopeeNote" class="hide" style="margin-top:8px;font-size:13px;color:#e65100;background:#fff3e0;border-radius:9px;padding:8px 10px">🛍️ Đơn Shopee: SĐT, địa chỉ, vận chuyển và thanh toán sẽ tự ghi là <b>Shopee</b>, phí ship tính <b>0</b>.</div>
       </div>
       <div class="row nonShopee">
         <div class="lbl"><span>Số điện thoại <span class="req">*</span></span></div>
@@ -418,7 +418,7 @@ function buildText(o, branch) {
   if (o.card === 'custom') L.push(`💌 Thiệp: ${o.cardCustomText}`);
   L.push(`🛵 Ship: ${sp ? SHOPEE : label('shipType', o.shipType)}`);
   if (sp) {
-    L.push(`💰 Tiền hàng: ${fmtK(o.amount)} (phí ship: Shopee)`);
+    L.push(`💰 Tiền hàng: ${fmtK(o.amount)} + ship 0k`);
     L.push(`💳 TT: ${SHOPEE}`);
   } else {
     L.push(`💰 Tiền hàng: ${fmtK(o.amount)} + ship ${o.shipFee ? fmtK(o.shipFee) : 'Free'} = ${fmtK(totalOf(o))}`);
@@ -451,7 +451,7 @@ function sheetPayload(o) {
     hiddenMessage: o.hiddenMessage === 'custom' ? o.hiddenMessageCustomText : (o.hiddenMessage === 'quen' ? 'Ẩn quen' : ''),
     card: o.card === 'custom' ? o.cardCustomText : (o.card === 'chat' ? 'Sẽ gửi mess' : ''),
     shipType: isShopeeDest(o.destination) ? SHOPEE : label('shipType', o.shipType),
-    amount: o.amount, shipFee: isShopeeDest(o.destination) ? SHOPEE : o.shipFee, total: totalOf(o),
+    amount: o.amount, shipFee: isShopeeDest(o.destination) ? 0 : o.shipFee, total: totalOf(o),
     paymentType: isShopeeDest(o.destination) ? SHOPEE : (o.paymentType ? label('paymentType', o.paymentType) : ''),
     paymentPartAmount: o.paymentPartAmount || '',
     notes: o.notesText, text: o.text,
