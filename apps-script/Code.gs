@@ -8,7 +8,37 @@ const SHEET_BY_BRANCH = { HN: 'Hà Nội', SG: 'Sài Gòn' };
 const STATUSES = ['Đơn mới', 'Đã bọc', 'Đã ship'];
 const HEADERS = ['Trạng thái', 'Mã đơn', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
   'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
-  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy'];
+  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống'];
+// Cột (tính từ 1): A Trạng thái, B Mã đơn ("Đơn 5"), S Nội dung copy, T ID hệ thống (mã duy nhất do app tạo).
+const COL_CODE = 2, COL_TEXT = 19, COL_ID = 20;
+const MAX_CODE = 99; // Đơn 1 → Đơn 99 rồi quay lại Đơn 1, đếm riêng từng chi nhánh
+
+// Số đơn tiếp theo = số của dòng cuối có mã "Đơn N" + 1 (quá 99 thì về 1).
+function nextCode_(sh) {
+  const last = sh.getLastRow();
+  if (last >= 2) {
+    const codes = sh.getRange(2, COL_CODE, last - 1, 1).getDisplayValues().flat();
+    for (let i = codes.length - 1; i >= 0; i--) {
+      const m = String(codes[i]).match(/^Đơn (\d+)$/);
+      if (m) return 'Đơn ' + (Number(m[1]) % MAX_CODE + 1);
+    }
+  }
+  return 'Đơn 1';
+}
+// Chèn số đơn vào dòng đầu nội dung copy: "🟢 ĐƠN SG – ..." → "🟢 Đơn 5 SG – ..."
+function withCode_(text, code) {
+  return String(text || '').replace(/^(\S+) ĐƠN (HN|SG)/, '$1 ' + code + ' $2');
+}
+// Tìm dòng theo ID hệ thống (cột T); dòng cũ chưa có cột T thì so với cột B.
+function findRow_(sh, id) {
+  const last = sh.getLastRow();
+  if (last < 2) return -1;
+  const rows = sh.getRange(2, 1, last - 1, COL_ID).getDisplayValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i][COL_ID - 1] === String(id) || (!rows[i][COL_ID - 1] && rows[i][COL_CODE - 1] === String(id))) return i + 2;
+  }
+  return -1;
+}
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -20,19 +50,17 @@ function doPost(e) {
     const name = SHEET_BY_BRANCH[d.branch];
     if (!name) return json({ ok: false, error: 'Chi nhánh không hợp lệ: ' + d.branch });
     const sh = getSheet_(name);
-    // Chống ghi trùng khi app gửi lại (retry) cùng một mã đơn.
-    const last = sh.getLastRow();
-    if (last > 1) {
-      const ids = sh.getRange(2, 2, last - 1, 1).getValues().flat();
-      if (ids.indexOf(d.id) !== -1) return json({ ok: true, duplicate: true });
-    }
-    sh.appendRow([STATUSES[0], d.id, d.createdAt, d.branch, d.staff, d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
+    // Chống ghi trùng khi app gửi lại (retry) cùng một đơn.
+    const dup = findRow_(sh, d.id);
+    if (dup !== -1) return json({ ok: true, duplicate: true, code: sh.getRange(dup, COL_CODE).getDisplayValue() });
+    const code = nextCode_(sh);
+    sh.appendRow([STATUSES[0], code, d.createdAt, d.branch, d.staff, d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
       d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
-      d.paymentType, d.paymentPartAmount, d.notes, d.text]);
+      d.paymentType, d.paymentPartAmount, d.notes, withCode_(d.text, code), d.id]);
     // Đảm bảo ô trạng thái của dòng mới luôn có danh sách chọn (kể cả khi vượt dòng 1000).
     sh.getRange(sh.getLastRow(), 1).setDataValidation(
       SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build());
-    return json({ ok: true });
+    return json({ ok: true, code: code });
   } catch (err) {
     return json({ ok: false, error: String(err) });
   } finally {
@@ -54,13 +82,13 @@ function doGet(e) {
     const last = sh.getLastRow();
     if (last < 2) return;
     const start = Math.max(2, last - STATUS_LOOKBACK + 1);
-    // Cột: A Trạng thái, B Mã đơn, C Thời gian, D Chi nhánh, F Sản phẩm, G Phạm vi, H SĐT, I Địa chỉ, S Nội dung copy
     sh.getRange(start, 1, last - start + 1, HEADERS.length).getDisplayValues().forEach(function (r) {
-      if (!r[1]) return;
-      statuses[r[1]] = r[0];
+      const id = r[COL_ID - 1] || r[COL_CODE - 1];
+      if (!id) return;
+      statuses[id] = r[0];
       if (r[0] === STATUSES[2]) return;
-      orders.push({ status: r[0], id: r[1], createdAt: r[2], branch: r[3] || b,
-        text: r[18] || [r[5], r[6], r[7], r[8]].filter(String).join('\n') });
+      orders.push({ status: r[0], id: id, code: r[COL_CODE - 1], createdAt: r[2], branch: r[3] || b,
+        text: r[COL_TEXT - 1] || [r[5], r[6], r[7], r[8]].filter(String).join('\n') });
     });
   });
   return action === 'list' ? json({ ok: true, orders: orders }) : json({ ok: true, statuses: statuses });
@@ -74,10 +102,9 @@ function setStatus_(d) {
     : Object.keys(SHEET_BY_BRANCH).map(function (b) { return SHEET_BY_BRANCH[b]; });
   for (let i = 0; i < names.length; i++) {
     const sh = ss.getSheetByName(names[i]);
-    if (!sh || sh.getLastRow() < 2) continue;
-    const ids = sh.getRange(2, 2, sh.getLastRow() - 1, 1).getDisplayValues().flat();
-    const idx = ids.indexOf(String(d.id));
-    if (idx !== -1) { sh.getRange(idx + 2, 1).setValue(d.status); return json({ ok: true }); }
+    if (!sh) continue;
+    const row = findRow_(sh, d.id);
+    if (row !== -1) { sh.getRange(row, 1).setValue(d.status); return json({ ok: true }); }
   }
   return json({ ok: false, error: 'Không tìm thấy đơn ' + d.id });
 }

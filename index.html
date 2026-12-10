@@ -80,7 +80,7 @@ textarea{min-height:76px}
 .st{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin-left:4px}
 .st.new{background:#fff3e0;color:#e65100}.st.wrap{background:#e3f2fd;color:#1565c0}
 .sync.ok{color:var(--green)}
-.oid{font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--sub);user-select:all}
+.oid{font-size:14px;font-weight:800;color:var(--text);background:#fff;border-radius:6px;padding:2px 8px;white-space:nowrap}
 .stsel{display:flex;gap:4px;margin-top:8px;background:var(--fill);border-radius:9px;padding:2px}
 .stsel button{flex:1;border:0;background:transparent;border-radius:7px;padding:6px 2px;font:inherit;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}
 .stsel button.on.s0{background:#fff3e0;color:#e65100}.stsel button.on.s1{background:#e3f2fd;color:#1565c0}.stsel button.on.s2{background:#e8f5e9;color:#2e7d32}
@@ -275,7 +275,7 @@ footer button,footer a{border:0;background:#fff;border-radius:20px;padding:8px 1
   <!-- ============ TAB 2: LIST ============ -->
   <section id="tab-list" class="hide">
     <div class="listTitle">Đơn chưa hoàn thành <span class="badge" id="countBadge2">0</span></div>
-    <div class="toolbar"><input id="search" type="text" placeholder="🔍 Tìm SĐT, sản phẩm, địa chỉ…"></div>
+    <div class="toolbar"><input id="search" type="text" placeholder="🔍 Tìm số đơn, SĐT, sản phẩm…"></div>
     <div class="filters">
       <button class="chip on" data-filter="ALL">Tất cả</button>
       <button class="chip" data-filter="HN">HN 🔴</button>
@@ -509,6 +509,19 @@ async function copyText(text) {
   }
 }
 
+// Copy nội dung sẽ có sau (promise) nhưng phải gọi ngay trong lượt bấm.
+// Trả về 'full' (đã copy bản có số đơn), 'nocode' (chỉ copy được bản chưa có số) hoặc '' (không copy được).
+async function copyLater(textPromise, fallbackText) {
+  if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+    try {
+      const item = new ClipboardItem({ 'text/plain': textPromise.then(t => new Blob([t], { type: 'text/plain' })) });
+      await navigator.clipboard.write([item]);
+      return (await textPromise) !== fallbackText ? 'full' : 'nocode';
+    } catch (e) { /* trình duyệt không hỗ trợ → copy bản chưa có số */ }
+  }
+  return (await copyText(fallbackText)) ? 'nocode' : '';
+}
+
 /* ================= GOOGLE SHEETS SYNC ================= */
 function sheetPayload(o) {
   return {
@@ -532,18 +545,21 @@ async function postToSheet(payload) {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok || j.ok === false) throw new Error(j.error || 'HTTP ' + res.status);
+  return j;
 }
+// Chèn số đơn vào dòng đầu nội dung copy: "🟢 ĐƠN SG – ..." → "🟢 Đơn 5 SG – ..."
+const withCode = (text, code) => code ? String(text).replace(/^(\S+) ĐƠN (HN|SG)/, '$1 ' + code + ' $2') : text;
 async function syncOrder(id, quiet) {
   const orders = loadOrders(); const o = orders.find(x => x.id === id); if (!o) return;
-  if (!loadCfg().url) { o.sync = 'off'; saveOrders(orders); renderList(); return; }
+  if (!loadCfg().url) { o.sync = 'off'; saveOrders(orders); renderList(); return { st: 'off' }; }
   o.sync = 'pending'; saveOrders(orders); renderList();
-  let st = 'ok';
-  try { await postToSheet(sheetPayload(o)); }
+  let st = 'ok', code = '';
+  try { code = (await postToSheet(sheetPayload(o))).code || ''; }
   catch (e) { st = 'fail'; if (!quiet) toast('⚠️ Chưa đồng bộ được Google Sheets – thử lại trong danh sách', true); }
   const fresh = loadOrders(); const f = fresh.find(x => x.id === id);
-  if (f) { f.sync = st; if (st === 'ok') f.syncedAt = Date.now(); saveOrders(fresh); renderList(); }
+  if (f) { f.sync = st; if (st === 'ok') f.syncedAt = Date.now(); if (code) { f.code = code; f.text = withCode(f.text, code); } saveOrders(fresh); renderList(); }
   if (st === 'ok') refreshStatuses();
-  return st;
+  return { st, code, text: f ? f.text : o.text };
 }
 
 /* ================= SEND ================= */
@@ -553,12 +569,22 @@ async function send(branch) {
   haptic();
   const order = { ...o, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), branch, createdAt: Date.now(), sync: loadCfg().url ? 'pending' : 'off' };
   order.text = buildText(order, branch);
-  const copied = await copyText(order.text);
   const orders = loadOrders(); orders.unshift(order); saveOrders(orders);
+  // Số đơn (Đơn 1–99) do Google Sheet cấp → chờ tối đa 10 giây để nội dung copy có số đơn.
+  const synced = order.sync === 'pending'
+    ? Promise.race([syncOrder(order.id), new Promise(r => setTimeout(() => r({ st: 'timeout' }), 10000))])
+    : Promise.resolve({ st: 'off' });
+  const finalText = synced.then(r => (r && r.code ? withCode(order.text, r.code) : order.text));
+  // Gọi clipboard ngay trong lượt bấm (trình duyệt yêu cầu), nội dung điền sau khi có số đơn.
+  const copying = copyLater(finalText, order.text);
   renderList(); resetForm();
-  toast(copied ? `✅ Đã copy đơn ${branch} & lưu vào danh sách` : `Đã lưu đơn ${branch} (không copy được – mở Danh sách để copy)`, !copied);
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (order.sync === 'pending') syncOrder(order.id);
+  toast('⏳ Đang lấy số đơn…');
+  const [r, copied] = await Promise.all([synced, copying]);
+  const label = r && r.code ? `${r.code} ${branch}` : `đơn ${branch}`;
+  if (copied === 'full') toast(`✅ ${label}: đã copy & lưu`);
+  else if (copied === 'nocode') toast(`✅ Đã copy ${label}${r && r.code ? ' (chưa kèm số – bấm Copy trong danh sách để copy lại)' : ''}`);
+  else toast(`Đã lưu ${label} (không copy được – bấm Copy trong danh sách)`, true);
 }
 function resetForm() {
   Object.assign(state, DEFAULTS);
@@ -622,7 +648,7 @@ function mergedItems() {
     remote.orders.forEach(r => {
       if (r.status === DONE_STATUS) return;
       seen.add(r.id);
-      items.push({ id: r.id, branch: r.branch, status: r.status, text: r.text, ts: parseViTime(r.createdAt), sync: 'ok', remote: true });
+      items.push({ id: r.id, code: r.code, branch: r.branch, status: r.status, text: r.text, ts: parseViTime(r.createdAt), sync: 'ok', remote: true });
     });
   }
   local.forEach(o => {
@@ -632,7 +658,7 @@ function mergedItems() {
       if (remote && remote.fetchedAt > (o.syncedAt || 0)) return;
       if (o.status === DONE_STATUS) return;
     }
-    items.push({ id: o.id, branch: o.branch, status: o.status, text: o.text, ts: o.createdAt, sync: o.sync, local: true });
+    items.push({ id: o.id, code: o.code, branch: o.branch, status: o.status, text: o.text, ts: o.createdAt, sync: o.sync, local: true });
   });
   return items.sort((a, b) => b.ts - a.ts);
 }
@@ -648,7 +674,7 @@ function renderList() {
   const q = $('#search').value.trim().toLowerCase();
   const list = all.filter(o =>
     (filter === 'ALL' || o.branch === filter || (filter === 'FAIL' && (o.sync === 'fail' || o.sync === 'off'))) &&
-    (!q || String(o.text).toLowerCase().includes(q)));
+    (!q || (String(o.code || '') + ' ' + String(o.text)).toLowerCase().includes(q)));
   $('#clearAllBtn').classList.toggle('hide', !loadOrders().length);
   if (!list.length) {
     $('#orderList').innerHTML = `<div class="empty"><div>🗂️</div>${all.length ? 'Không có đơn phù hợp' : 'Không có đơn nào đang chờ xử lý 🎉'}</div>`;
@@ -660,7 +686,7 @@ function renderList() {
     const when = o.ts ? `${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}` : '';
     return `<div class="order" data-id="${esc(o.id)}">
       <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>&nbsp; ${when}</span>
-      ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">#${esc(o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
+      ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(o.code && /^Đơn \d+$/.test(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
       <pre class="otext">${esc(o.text)}</pre>
       <div class="obtns"><button data-act="copy">Copy</button><button data-act="more">Mở rộng</button>
       ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}${o.remote ? '' : '<button class="del" data-act="del">Xoá</button>'}</div>
@@ -723,7 +749,7 @@ document.addEventListener('click', e => {
     const id = act.closest('.order').dataset.id; const o = currentItems[id] || loadOrders().find(x => x.id === id);
     if (act.dataset.act === 'copy') copyText(o.text).then(ok => toast(ok ? '📋 Đã copy đơn' : 'Không copy được', !ok));
     if (act.dataset.act === 'more') { const p = act.closest('.order').querySelector('.otext'); p.classList.toggle('open'); act.textContent = p.classList.contains('open') ? 'Thu gọn' : 'Mở rộng'; }
-    if (act.dataset.act === 'sync') { if (!loadCfg().url) { toast('Chưa cài Google Sheets', true); openCfg(); } else syncOrder(id).then(st => st === 'ok' && toast('✅ Đã đồng bộ')); }
+    if (act.dataset.act === 'sync') { if (!loadCfg().url) { toast('Chưa cài Google Sheets', true); openCfg(); } else syncOrder(id).then(r => r.st === 'ok' && toast('✅ Đã đồng bộ' + (r.code ? ': ' + r.code : ''))); }
     if (act.dataset.act === 'del' && confirm('Xoá đơn này khỏi thiết bị?')) { saveOrders(loadOrders().filter(x => x.id !== id)); renderList(); }
   }
 });
@@ -740,7 +766,7 @@ $('#syncAllBtn').onclick = async () => {
   if (!loadCfg().url) { toast('Chưa cài Google Sheets', true); return openCfg(); }
   const pend = loadOrders().filter(o => o.sync !== 'ok').reverse();
   if (!pend.length) return refreshStatuses(true);
-  let ok = 0; for (const o of pend) if (await syncOrder(o.id, true) === 'ok') ok++;
+  let ok = 0; for (const o of pend) if ((await syncOrder(o.id, true)).st === 'ok') ok++;
   toast(`Đồng bộ ${ok}/${pend.length} đơn`, ok < pend.length);
   refreshStatuses();
 };
