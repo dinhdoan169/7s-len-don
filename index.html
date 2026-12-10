@@ -350,11 +350,14 @@ const loadOrders = () => { try { return JSON.parse(localStorage.getItem(LS_ORDER
 const saveOrders = o => localStorage.setItem(LS_ORDERS, JSON.stringify(o));
 // Cấu hình mặc định cho cả cửa hàng: nhân viên mở app là dùng được, không cần tự cài.
 const DEFAULT_CFG = {
-  url: 'https://script.google.com/macros/s/AKfycbwX3bBBOABtipXp1_dRFDLk56Vbq7Wqb7tSsLzH3ROix4r0_OF6rVeDTuFAbIlRl4B0yA/exec',
+  url: 'https://script.google.com/macros/s/AKfycbzr25t4SitU3tgMcS5DWxn1n47D63cNrozyCMrU4F3UjzqMtDccMzzEyXDTiqzRKPyGVg/exec',
   sheet: 'https://docs.google.com/spreadsheets/d/12zd-llzyYaf9wErOqA43dwjAfJh8i-0MMwYF-91Q9vw/edit',
 };
+// URL Apps Script cũ đã ngừng hoạt động: máy nào còn lưu sẽ tự chuyển sang URL mặc định mới.
+const DEAD_URLS = ['https://script.google.com/macros/s/AKfycbwX3bBBOABtipXp1_dRFDLk56Vbq7Wqb7tSsLzH3ROix4r0_OF6rVeDTuFAbIlRl4B0yA/exec'];
 const loadCfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch {}
-  return { ...c, url: c.url || DEFAULT_CFG.url, sheet: c.sheet || DEFAULT_CFG.sheet }; };
+  const url = c.url && !DEAD_URLS.includes(c.url) ? c.url : DEFAULT_CFG.url;
+  return { ...c, url, sheet: c.sheet || DEFAULT_CFG.sheet }; };
 const saveCfg = c => localStorage.setItem(LS_CFG, JSON.stringify(c));
 
 /* ================= UI HELPERS ================= */
