@@ -47,6 +47,7 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     if (d.test) return json({ ok: true, test: true });
     if (d.action === 'setStatus') return setStatus_(d);
+    if (d.action === 'update') return updateOrder_(d);
     const name = SHEET_BY_BRANCH[d.branch];
     if (!name) return json({ ok: false, error: 'Chi nhánh không hợp lệ: ' + d.branch });
     const sh = getSheet_(name);
@@ -82,13 +83,19 @@ function doGet(e) {
     const last = sh.getLastRow();
     if (last < 2) return;
     const start = Math.max(2, last - STATUS_LOOKBACK + 1);
-    sh.getRange(start, 1, last - start + 1, HEADERS.length).getDisplayValues().forEach(function (r) {
+    const range = sh.getRange(start, 1, last - start + 1, HEADERS.length);
+    const raw = range.getValues();
+    range.getDisplayValues().forEach(function (r, i) {
+      const v = raw[i];
       const id = r[COL_ID - 1] || r[COL_CODE - 1];
       if (!id) return;
       statuses[id] = r[0];
       if (r[0] === STATUSES[2]) return;
       orders.push({ status: r[0], id: id, code: r[COL_CODE - 1], createdAt: r[2], branch: r[3] || b,
-        text: r[COL_TEXT - 1] || [r[5], r[6], r[7], r[8]].filter(String).join('\n') });
+        text: r[COL_TEXT - 1] || [r[5], r[6], r[7], r[8]].filter(String).join('\n'),
+        // các trường để app điền sẵn khi bấm "Sửa"
+        f: { productInfo: r[5], destination: r[6], phone: r[7], address: r[8], hiddenMessage: r[9], card: r[10],
+             shipType: r[11], amount: v[12], shipFee: v[13], paymentType: r[15], paymentPartAmount: v[16], notes: r[17] } });
     });
   });
   return action === 'list' ? json({ ok: true, orders: orders }) : json({ ok: true, statuses: statuses });
@@ -107,6 +114,19 @@ function setStatus_(d) {
     if (row !== -1) { sh.getRange(row, 1).setValue(d.status); return json({ ok: true }); }
   }
   return json({ ok: false, error: 'Không tìm thấy đơn ' + d.id });
+}
+
+// Sửa đơn: ghi đè các cột F → S (Sản phẩm … Nội dung copy) của đúng dòng, giữ nguyên trạng thái, số đơn, thời gian.
+function updateOrder_(d) {
+  const name = SHEET_BY_BRANCH[d.branch];
+  const sh = name && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  const row = sh ? findRow_(sh, d.id) : -1;
+  if (row === -1) return json({ ok: false, error: 'Không tìm thấy đơn để sửa' });
+  const code = sh.getRange(row, COL_CODE).getDisplayValue();
+  sh.getRange(row, 6, 1, COL_TEXT - 5).setValues([[d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
+    d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
+    d.paymentType, d.paymentPartAmount, d.notes, withCode_(d.text, code)]]);
+  return json({ ok: true, code: code });
 }
 
 function getSheet_(name) {
