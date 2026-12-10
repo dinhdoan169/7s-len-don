@@ -39,7 +39,24 @@ function doPost(e) {
   }
 }
 
-function doGet() { return json({ ok: true, app: '7senses' }); }
+// GET ?action=status → trạng thái các đơn gần nhất của cả 2 tab: { statuses: { maDon: 'Đơn mới' | 'Đã bọc' | 'Đã ship' } }
+const STATUS_LOOKBACK = 1000; // số dòng cuối mỗi tab được đọc
+function doGet(e) {
+  if (!e || !e.parameter || e.parameter.action !== 'status') return json({ ok: true, app: '7senses' });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const statuses = {};
+  Object.keys(SHEET_BY_BRANCH).forEach(function (b) {
+    const sh = ss.getSheetByName(SHEET_BY_BRANCH[b]);
+    if (!sh) return;
+    const last = sh.getLastRow();
+    if (last < 2) return;
+    const start = Math.max(2, last - STATUS_LOOKBACK + 1);
+    sh.getRange(start, 1, last - start + 1, 2).getValues().forEach(function (r) {
+      if (r[1]) statuses[r[1]] = r[0];
+    });
+  });
+  return json({ ok: true, statuses: statuses });
+}
 
 function getSheet_(name) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();

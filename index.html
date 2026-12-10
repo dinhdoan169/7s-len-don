@@ -77,6 +77,8 @@ textarea{min-height:76px}
 .tag{font-weight:700;font-size:12px;padding:3px 8px;border-radius:6px;color:#fff}
 .tag.HN{background:var(--red)}.tag.SG{background:var(--green)}
 .sync{font-size:12px;font-weight:600}
+.st{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin-left:4px}
+.st.new{background:#fff3e0;color:#e65100}.st.wrap{background:#e3f2fd;color:#1565c0}
 .sync.ok{color:var(--green)}.sync.fail{color:var(--red)}.sync.pending{color:var(--orange)}.sync.off{color:var(--sub)}
 .otext{white-space:pre-wrap;font-size:14px;background:var(--bg);border-radius:9px;padding:10px;max-height:9.5em;overflow:hidden;position:relative;font-family:inherit;margin:0}
 .otext.open{max-height:none}
@@ -217,9 +219,10 @@ footer button,footer a{border:0;background:#fff;border-radius:20px;padding:8px 1
       <button class="chip" data-filter="SG">SG 🟢</button>
       <button class="chip" data-filter="FAIL">Lỗi sync</button>
     </div>
+    <div class="hint" id="listHint" style="margin:0 4px 10px">Chỉ hiện đơn chưa ship. Đơn chuyển “Đã ship” trên Google Sheet sẽ tự ẩn.</div>
     <div id="orderList"></div>
     <div class="actions" id="listActions">
-      <button class="btn ghost" id="syncAllBtn">↻ Đồng bộ lại</button>
+      <button class="btn ghost" id="syncAllBtn">↻ Làm mới</button>
       <button class="btn danger" id="clearAllBtn">Xoá tất cả</button>
     </div>
   </section>
@@ -499,10 +502,29 @@ function resetForm() {
 }
 
 /* ================= LIST ================= */
+const DONE_STATUS = 'Đã ship';
+let statusBusy = false;
+// Lấy trạng thái đơn từ Google Sheet (cột Trạng thái) và lưu vào từng đơn trên máy.
+async function refreshStatuses(showToast) {
+  const url = loadCfg().url; if (!url || statusBusy) return;
+  statusBusy = true;
+  try {
+    const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=status');
+    const j = await res.json();
+    if (!j.statuses) { if (showToast) toast('Apps Script chưa hỗ trợ đọc trạng thái – cần cập nhật Code.gs', true); return; }
+    const orders = loadOrders(); let changed = false;
+    orders.forEach(o => { const st = j.statuses[o.id]; if (st && st !== o.status) { o.status = st; changed = true; } });
+    if (changed) saveOrders(orders);
+    renderList();
+    if (showToast) toast('Đã cập nhật trạng thái đơn');
+  } catch (e) { if (showToast) toast('Không tải được trạng thái từ Google Sheet', true); }
+  finally { statusBusy = false; }
+}
 const SYNC_LBL = { ok: ['ok','✓ Đã sync'], fail: ['fail','✕ Lỗi sync'], pending: ['pending','… Đang sync'], off: ['off','Chưa sync'] };
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
 function renderList() {
-  const all = loadOrders();
+  // Chỉ hiện đơn chưa hoàn thành: đơn đã chuyển "Đã ship" trên Google Sheet bị ẩn.
+  const all = loadOrders().filter(o => o.status !== DONE_STATUS);
   const b = $('#countBadge'); b.textContent = all.length; b.classList.toggle('hide', !all.length);
   const q = $('#search').value.trim().toLowerCase();
   const list = all.filter(o =>
@@ -510,14 +532,14 @@ function renderList() {
     (!q || o.text.toLowerCase().includes(q)));
   $('#listActions').classList.toggle('hide', !all.length);
   if (!list.length) {
-    $('#orderList').innerHTML = `<div class="empty"><div>🗂️</div>${all.length ? 'Không có đơn phù hợp' : 'Chưa có đơn hàng nào.<br>Tạo đơn ở tab “Tạo đơn nhãn”.'}</div>`;
+    $('#orderList').innerHTML = `<div class="empty"><div>🗂️</div>${all.length ? 'Không có đơn phù hợp' : 'Không có đơn nào đang chờ xử lý 🎉'}</div>`;
     return;
   }
   $('#orderList').innerHTML = list.map(o => {
     const [cls, txt] = SYNC_LBL[o.sync] || SYNC_LBL.off;
     const d = new Date(o.createdAt);
     return `<div class="order" data-id="${o.id}">
-      <div class="ohead"><span><span class="tag ${o.branch}">${o.branch}</span>&nbsp; ${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</span>
+      <div class="ohead"><span><span class="tag ${o.branch}">${o.branch}</span>${o.status ? `<span class="st ${o.status === 'Đã bọc' ? 'wrap' : 'new'}">${esc(o.status)}</span>` : ''}&nbsp; ${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</span>
       <span class="sync ${cls}">${txt}</span></div>
       <pre class="otext">${esc(o.text)}</pre>
       <div class="obtns"><button data-act="copy">Copy</button><button data-act="more">Mở rộng</button>
@@ -567,7 +589,7 @@ document.addEventListener('click', e => {
     $$('.seg button').forEach(b => b.classList.toggle('on', b === tab));
     $('#tab-form').classList.toggle('hide', tab.dataset.tab !== 'form');
     $('#tab-list').classList.toggle('hide', tab.dataset.tab !== 'list');
-    if (tab.dataset.tab === 'list') renderList();
+    if (tab.dataset.tab === 'list') { renderList(); refreshStatuses(); }
     return;
   }
   const f = e.target.closest('[data-filter]');
@@ -593,15 +615,17 @@ $('#clearAllBtn').onclick = () => { if (confirm('Xoá TOÀN BỘ lịch sử đ�
 $('#syncAllBtn').onclick = async () => {
   if (!loadCfg().url) { toast('Chưa cài Google Sheets', true); return openCfg(); }
   const pend = loadOrders().filter(o => o.sync !== 'ok').reverse();
-  if (!pend.length) return toast('Tất cả đơn đã được đồng bộ');
+  if (!pend.length) return refreshStatuses(true);
   let ok = 0; for (const o of pend) if (await syncOrder(o.id, true) === 'ok') ok++;
   toast(`Đồng bộ ${ok}/${pend.length} đơn`, ok < pend.length);
+  refreshStatuses();
 };
 
 /* ================= INIT ================= */
 // Orders stuck in "pending" (app closed mid-sync) become "fail" so they can be retried.
 saveOrders(loadOrders().map(o => o.sync === 'pending' ? { ...o, sync: 'fail' } : o));
-renderChips(); applyVisibility(); renderList(); renderCfgState();
+renderChips(); applyVisibility(); renderList(); renderCfgState(); refreshStatuses();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshStatuses(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
