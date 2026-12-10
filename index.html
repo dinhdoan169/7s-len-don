@@ -282,7 +282,7 @@ const loadOrders = () => { try { return JSON.parse(localStorage.getItem(LS_ORDER
 const saveOrders = o => localStorage.setItem(LS_ORDERS, JSON.stringify(o));
 // Cấu hình mặc định cho cả cửa hàng: nhân viên mở app là dùng được, không cần tự cài.
 const DEFAULT_CFG = {
-  url: '',   // URL Apps Script Web App (/exec)
+  url: 'https://script.google.com/macros/s/AKfycbwX3bBBOABtipXp1_dRFDLk56Vbq7Wqb7tSsLzH3ROix4r0_OF6rVeDTuFAbIlRl4B0yA/exec',
   sheet: 'https://docs.google.com/spreadsheets/d/12zd-llzyYaf9wErOqA43dwjAfJh8i-0MMwYF-91Q9vw/edit',
 };
 const loadCfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch {}
