@@ -280,7 +280,13 @@ let filter = 'ALL';
 /* ================= STORAGE ================= */
 const loadOrders = () => { try { return JSON.parse(localStorage.getItem(LS_ORDERS)) || []; } catch { return []; } };
 const saveOrders = o => localStorage.setItem(LS_ORDERS, JSON.stringify(o));
-const loadCfg = () => { try { return JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch { return {}; } };
+// Cấu hình mặc định cho cả cửa hàng: nhân viên mở app là dùng được, không cần tự cài.
+const DEFAULT_CFG = {
+  url: '',   // URL Apps Script Web App (/exec)
+  sheet: 'https://docs.google.com/spreadsheets/d/12zd-llzyYaf9wErOqA43dwjAfJh8i-0MMwYF-91Q9vw/edit',
+};
+const loadCfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch {}
+  return { ...c, url: c.url || DEFAULT_CFG.url, sheet: c.sheet || DEFAULT_CFG.sheet }; };
 const saveCfg = c => localStorage.setItem(LS_CFG, JSON.stringify(c));
 
 /* ================= UI HELPERS ================= */
