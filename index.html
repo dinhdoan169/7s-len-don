@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Lên đơn lẻ 7senses</title>
-<meta name="theme-color" content="#a50064">
+<meta name="theme-color" content="#ae252d">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Lên đơn 7S">
 <style>
-/* Phong cách theo ngôn ngữ thiết kế MoMo: hồng chủ đạo, thanh tiêu đề hồng, khối trắng trên nền xám nhạt. */
+/* Bố cục theo phong cách MoMo, màu đỏ thương hiệu 7senses (#ae252d): thanh tiêu đề hồng, khối trắng trên nền xám nhạt. */
 :root{
-  --pink:#a50064;--pink2:#d82d8b;--pink-bg:#fdeef6;--pink-line:#f3b7d6;
+  --pink:#ae252d;--pink2:#c8343b;--pink-bg:#fbeeee;--pink-line:#eab3b6;
   --bg:#f4f4f6;--card:#fff;--text:#303233;--sub:#7a7c80;--sep:#ececef;--line:#dedfe3;--fill:#f4f4f6;
   --blue:#1f6fe5;--red:#e0373d;--green:#1aa260;--orange:#e88a00;--radius:8px;--rcard:12px;
 }
@@ -23,8 +23,10 @@
 html,body{margin:0;background:var(--bg);color:var(--text);
   font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
 button{font:inherit;color:inherit}
+.logo{height:24px;display:block}
+h1 span{padding-left:10px;border-left:1px solid rgba(255,255,255,.45);line-height:18px}
 .app{max-width:30rem;margin:0 auto;min-height:100vh;padding:0 12px calc(env(safe-area-inset-bottom) + 16px)}
-h1{font-size:18px;font-weight:700;margin:0 -12px;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;color:#fff;background:linear-gradient(90deg,var(--pink),var(--pink2))}
+h1{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;margin:0 -12px;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;color:#fff;background:linear-gradient(90deg,var(--pink),var(--pink2))}
 /* tab */
 .seg{display:flex;background:#fff;margin:0 -12px 4px;position:sticky;top:0;z-index:5;border-bottom:1px solid var(--sep)}
 .seg button{flex:1;border:0;border-bottom:2px solid transparent;background:none;font-size:14px;font-weight:600;padding:11px 4px 9px;color:var(--sub);display:flex;align-items:center;justify-content:center;gap:6px}
@@ -160,7 +162,7 @@ footer a{color:var(--pink);font-weight:600}
 </head>
 <body>
 <div class="app">
-  <h1>Lên đơn lẻ 7senses</h1>
+  <h1><img src="icons/logo-white.png" alt="7senses" class="logo"><span>Lên đơn lẻ</span></h1>
 
   <div class="seg" role="tablist">
     <button id="tabFormBtn" class="on" data-tab="form">Tạo đơn nhãn</button>
