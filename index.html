@@ -94,8 +94,9 @@ textarea{min-height:64px}
 .stsel button.on.s0{border-color:#f5c26b;background:#fff7e6;color:#b36b00}.stsel button.on.s1{border-color:#9cc0f5;background:#edf4ff;color:var(--blue)}.stsel button.on.s2{border-color:#8fd8b3;background:#eafaf2;color:var(--green)}
 .stsel.busy{opacity:.5;pointer-events:none}
 .omoney{font-size:13px;line-height:1.4;margin:0;color:var(--text)}
-.otext{white-space:pre-wrap;font-size:13px;max-height:8.4em;overflow:hidden;font-family:inherit;margin:0;color:var(--text)}
-.otext.open{max-height:none}
+.otext{white-space:pre-wrap;font-size:13px;line-height:1.4;overflow:hidden;font-family:inherit;margin:0;color:var(--text)}
+.order.collapsed .otext{max-height:4.2em}
+.order.collapsed .omoney{display:none}
 .obtns{display:flex;gap:16px;margin-top:8px;padding-top:8px;border-top:1px solid var(--sep)}
 .obtns button{border:0;background:none;padding:0;font-size:13px;font-weight:600;color:var(--pink);cursor:pointer}
 .obtns button.del{color:var(--red);margin-left:auto}
@@ -785,6 +786,8 @@ async function refreshStatuses(showToast) {
 }
 // Gộp: đơn trên Google Sheet (mọi máy) + đơn trên máy này chưa lên được Sheet.
 let currentItems = {};
+// Đơn đang thu gọn (mặc định hiện đầy đủ); giữ nguyên khi danh sách tải lại.
+const collapsedIds = new Set();
 // "14:05 11/12/2026" (giờ VN) cho đơn vừa chuyển Đã ship ngay trên app
 function nowViStr() {
   const d = new Date(Date.now() + 7 * 3600e3), p = n => String(n).padStart(2, '0');
@@ -854,13 +857,13 @@ function renderList() {
     const [cls, txt] = SYNC_LBL[o.sync] || SYNC_LBL.off;
     const d = new Date(o.ts);
     const when = o.shippedAt ? 'Ship lúc ' + String(o.shippedAt).match(/\d{1,2}:\d{2}/)?.[0] : o.ts ? `${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}` : '';
-    return `<div class="order${editing && editing.id === o.id ? ' editing' : ''}" data-id="${esc(o.id)}">
+    return `<div class="order${editing && editing.id === o.id ? ' editing' : ''}${collapsedIds.has(o.id) ? ' collapsed' : ''}" data-id="${esc(o.id)}">
       <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>&nbsp; ${when}</span>
       ${o.bill ? `<button class="bill${o.bill === BILL_DONE ? ' done' : ''}" data-bill title="Bấm để đổi">${esc(o.bill)}</button>` : ''}
       ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
       <pre class="otext">${esc(o.text)}</pre>
       ${(m => m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : '')(moneyLine(o))}
-      <div class="obtns"><button data-act="copy">Copy</button>${canEdit(o) ? '<button data-act="edit">Sửa</button>' : ''}<button data-act="more">Mở rộng</button>
+      <div class="obtns"><button data-act="copy">Copy</button>${canEdit(o) ? '<button data-act="edit">Sửa</button>' : ''}<button data-act="more">${collapsedIds.has(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>
       ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}<button class="del" data-act="del">Xoá</button></div>
       ${o.sync === 'ok' && canSetStatus ? `<div class="stsel">${STATUS_LIST.map((st, i) =>
         `<button class="s${i}${(o.status || STATUS_LIST[0]) === st ? ' on' : ''}" data-status="${st}">${st}</button>`).join('')}</div>` : ''}
@@ -923,7 +926,10 @@ document.addEventListener('click', e => {
     const id = act.closest('.order').dataset.id; const o = currentItems[id] || loadOrders().find(x => x.id === id);
     if (act.dataset.act === 'edit') return startEdit(id);
     if (act.dataset.act === 'copy') copyText(o.text).then(ok => toast(ok ? '📋 Đã copy đơn' : 'Không copy được', !ok));
-    if (act.dataset.act === 'more') { const p = act.closest('.order').querySelector('.otext'); p.classList.toggle('open'); act.textContent = p.classList.contains('open') ? 'Thu gọn' : 'Mở rộng'; }
+    if (act.dataset.act === 'more') {
+      const card = act.closest('.order'), c = card.classList.toggle('collapsed');
+      c ? collapsedIds.add(id) : collapsedIds.delete(id); act.textContent = c ? 'Mở rộng' : 'Thu gọn';
+    }
     if (act.dataset.act === 'sync') { if (!loadCfg().url) { toast('Chưa cài Google Sheets', true); openCfg(); } else syncOrder(id).then(r => r.st === 'ok' && toast('✅ Đã đồng bộ' + (r.code ? ': ' + r.code : ''))); }
     if (act.dataset.act === 'del') deleteOrder(id, act);
   }
