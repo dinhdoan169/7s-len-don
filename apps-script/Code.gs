@@ -8,9 +8,10 @@ const SHEET_BY_BRANCH = { HN: 'Hà Nội', SG: 'Sài Gòn' };
 const STATUSES = ['Đơn mới', 'Đã bọc', 'Đã ship'];
 const HEADERS = ['Trạng thái', 'Mã đơn', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
   'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
-  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống'];
+  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship'];
 // Cột (tính từ 1): A Trạng thái, B Mã đơn ("Đơn 5"), S Nội dung copy, T ID hệ thống (mã duy nhất do app tạo).
-const COL_CODE = 2, COL_TEXT = 19, COL_ID = 20;
+const COL_CODE = 2, COL_TEXT = 19, COL_ID = 20, COL_SHIP = 21;
+const TZ = 'Asia/Ho_Chi_Minh';
 const MAX_CODE = 99; // Đơn 1 → Đơn 99 rồi quay lại Đơn 1, đếm riêng từng chi nhánh
 
 // Số đơn tiếp theo = số của dòng cuối có mã "Đơn N" + 1 (quá 99 thì về 1).
@@ -29,6 +30,26 @@ function nextCode_(sh) {
 function withCode_(text, code) {
   return String(text || '').replace(/^(\S+) ĐƠN (HN|SG)/, '$1 ' + code + ' $2');
 }
+// Ghi / xoá "Thời gian ship" (cột U) theo trạng thái của dòng. Trả về thời gian ship dạng chữ (hoặc '').
+function markShip_(sh, row, status) {
+  const cell = sh.getRange(row, COL_SHIP);
+  if (status !== STATUSES[2]) { cell.clearContent(); return ''; }
+  if (cell.getValue() instanceof Date) return fmtTime_(cell.getValue());
+  const now = new Date();
+  cell.setValue(now).setNumberFormat('HH:mm dd/MM/yyyy');
+  return fmtTime_(now);
+}
+function fmtTime_(d) { return Utilities.formatDate(d, TZ, 'HH:mm:ss dd/MM/yyyy'); }
+
+// Nhân viên đổi trạng thái trực tiếp trên Sheet → tự ghi "Thời gian ship".
+function onEdit(e) {
+  const sh = e.range.getSheet();
+  const isBranch = Object.keys(SHEET_BY_BRANCH).some(function (b) { return SHEET_BY_BRANCH[b] === sh.getName(); });
+  if (!isBranch || e.range.getColumn() > 1 || e.range.getLastColumn() < 1) return;
+  if (sh.getRange(1, COL_SHIP).getValue() !== HEADERS[COL_SHIP - 1]) sh.getRange(1, COL_SHIP).setValue(HEADERS[COL_SHIP - 1]);
+  for (let r = Math.max(2, e.range.getRow()); r <= e.range.getLastRow(); r++) markShip_(sh, r, sh.getRange(r, 1).getDisplayValue());
+}
+
 // Tìm dòng theo ID hệ thống (cột T); dòng cũ chưa có cột T thì so với cột B.
 function findRow_(sh, id) {
   const last = sh.getLastRow();
@@ -70,7 +91,7 @@ function doPost(e) {
   }
 }
 
-// GET ?action=list   → các đơn chưa "Đã ship" của cả 2 tab (dùng chung cho mọi máy).
+// GET ?action=list   → các đơn chưa "Đã ship" + đơn "Đã ship" trong hôm nay, của cả 2 tab (dùng chung cho mọi máy).
 // GET ?action=status → { maDon: trạng thái } (bản app cũ dùng).
 const STATUS_LOOKBACK = 1000; // số dòng cuối mỗi tab được đọc
 function doGet(e) {
@@ -78,6 +99,7 @@ function doGet(e) {
   if (action !== 'status' && action !== 'list') return json({ ok: true, app: '7senses' });
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const statuses = {}, orders = [];
+  const today = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy');
   Object.keys(SHEET_BY_BRANCH).forEach(function (b) {
     const sh = ss.getSheetByName(SHEET_BY_BRANCH[b]);
     if (!sh) return;
@@ -91,8 +113,9 @@ function doGet(e) {
       const id = r[COL_ID - 1] || r[COL_CODE - 1];
       if (!id) return;
       statuses[id] = r[0];
-      if (r[0] === STATUSES[2]) return;
-      orders.push({ status: r[0], id: id, code: r[COL_CODE - 1], createdAt: r[2], branch: r[3] || b,
+      const shipped = v[COL_SHIP - 1] instanceof Date ? fmtTime_(v[COL_SHIP - 1]) : '';
+      if (r[0] === STATUSES[2] && shipped.slice(-10) !== today) return; // đã ship từ hôm trước → không trả về
+      orders.push({ status: r[0], id: id, shippedAt: shipped, code: r[COL_CODE - 1], createdAt: r[2], branch: r[3] || b,
         text: r[COL_TEXT - 1] || [r[5], r[6], r[7], r[8]].filter(String).join('\n'),
         // các trường để app điền sẵn khi bấm "Sửa"
         f: { productInfo: r[5], destination: r[6], phone: r[7], address: r[8], hiddenMessage: r[9], card: r[10],
@@ -112,7 +135,11 @@ function setStatus_(d) {
     const sh = ss.getSheetByName(names[i]);
     if (!sh) continue;
     const row = findRow_(sh, d.id);
-    if (row !== -1) { sh.getRange(row, 1).setValue(d.status); return json({ ok: true }); }
+    if (row !== -1) {
+      sh.getRange(row, 1).setValue(d.status);
+      if (sh.getRange(1, COL_SHIP).getValue() !== HEADERS[COL_SHIP - 1]) sh.getRange(1, COL_SHIP).setValue(HEADERS[COL_SHIP - 1]);
+      return json({ ok: true, shippedAt: markShip_(sh, row, d.status) });
+    }
   }
   return json({ ok: false, error: 'Không tìm thấy đơn ' + d.id });
 }

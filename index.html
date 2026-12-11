@@ -275,15 +275,16 @@ footer a{color:var(--pink);font-weight:600}
 
   <!-- ============ TAB 2: LIST ============ -->
   <section id="tab-list" class="hide">
-    <div class="listTitle">Đơn chưa hoàn thành <span class="badge" id="countBadge2">0</span></div>
+    <div class="listTitle"><span id="listTitleTxt">Đơn chưa hoàn thành</span> <span class="badge" id="countBadge2">0</span></div>
     <div class="toolbar"><input id="search" type="text" placeholder="Tìm số đơn, SĐT, sản phẩm…"></div>
     <div class="filters">
       <button class="chip on" data-filter="ALL">Tất cả</button>
       <button class="chip" data-filter="HN">HN</button>
       <button class="chip" data-filter="SG">SG</button>
+      <button class="chip" data-filter="SHIP">Đã ship <span id="shipCount"></span></button>
       <button class="chip" data-filter="FAIL">Lỗi sync</button>
     </div>
-    <div class="hint" id="listHint" style="margin:0 0 4px">Đơn chưa ship của cả 2 chi nhánh, lấy từ Google Sheet. Đơn chuyển “Đã ship” sẽ tự ẩn.</div>
+    <div class="hint" id="listHint" style="margin:0 0 4px">Đơn chưa ship của cả 2 chi nhánh, lấy từ Google Sheet. Đơn chuyển “Đã ship” sẽ sang tab Đã ship (chỉ hiện đơn ship trong hôm nay).</div>
     <div id="orderList"></div>
     <div class="actions" id="listActions">
       <button class="btn ghost" id="syncAllBtn">Làm mới</button>
@@ -696,7 +697,7 @@ const STATUS_LIST = ['Đơn mới', 'Đã bọc', DONE_STATUS];
 // Đổi trạng thái đơn ngay trong app → ghi vào cột Trạng thái trên Google Sheet.
 async function setStatus(id, status, el) {
   const o = currentItems[id]; if (!o || (o.status || STATUS_LIST[0]) === status) return;
-  if (status === DONE_STATUS && !confirm('Chuyển đơn #' + id + ' sang "Đã ship"? Đơn sẽ ẩn khỏi danh sách.')) return;
+  if (status === DONE_STATUS && !confirm('Chuyển ' + (o.code || '#' + id) + ' ' + o.branch + ' sang "Đã ship"? Đơn sẽ chuyển sang tab Đã ship.')) return;
   el.classList.add('busy');
   try {
     const res = await fetch(loadCfg().url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -704,7 +705,7 @@ async function setStatus(id, status, el) {
     const j = await res.json();
     if (!j.ok) throw new Error(j.error || 'lỗi');
     const r = loadRemote();
-    if (r) { const it = r.orders.find(x => x.id === id); if (it) it.status = status; localStorage.setItem(LS_REMOTE, JSON.stringify(r)); }
+    if (r) { const it = r.orders.find(x => x.id === id); if (it) { it.status = status; it.shippedAt = status === DONE_STATUS ? (j.shippedAt || nowViStr()) : ''; } localStorage.setItem(LS_REMOTE, JSON.stringify(r)); }
     const orders = loadOrders(); const lo = orders.find(x => x.id === id); if (lo) { lo.status = status; saveOrders(orders); }
     renderList();
     toast(status === DONE_STATUS ? '🚚 Đã chuyển sang Đã ship' : '✓ Đã cập nhật: ' + status);
@@ -760,12 +761,27 @@ async function refreshStatuses(showToast) {
 }
 // Gộp: đơn trên Google Sheet (mọi máy) + đơn trên máy này chưa lên được Sheet.
 let currentItems = {};
+// "14:05 11/12/2026" (giờ VN) cho đơn vừa chuyển Đã ship ngay trên app
+function nowViStr() {
+  const d = new Date(Date.now() + 7 * 3600e3), p = n => String(n).padStart(2, '0');
+  return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} ${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+}
+const todayVi = () => nowViStr().slice(-10);
+const isShippedToday = r => !!r.shippedAt && String(r.shippedAt).includes(todayVi());
+// Đơn đã ship trong hôm nay (theo cột "Thời gian ship" trên Sheet), mới ship lên đầu.
+function shippedItems() {
+  const remote = loadRemote(); if (!remote) return [];
+  return remote.orders.filter(r => r.status === DONE_STATUS && isShippedToday(r))
+    .map(r => ({ id: r.id, code: r.code, branch: r.branch, status: r.status, text: r.text, ts: parseViTime(r.createdAt), shipTs: parseViTime(r.shippedAt),
+                 shippedAt: r.shippedAt, sync: 'ok', remote: true, f: r.f }))
+    .sort((a, b) => b.shipTs - a.shipTs);
+}
 function mergedItems() {
   const remote = loadRemote(), local = loadOrders(), items = [], seen = new Set();
   if (remote) {
     remote.orders.forEach(r => {
-      if (r.status === DONE_STATUS) return;
       seen.add(r.id);
+      if (r.status === DONE_STATUS) return;
       items.push({ id: r.id, code: r.code, branch: r.branch, status: r.status, text: r.text, ts: parseViTime(r.createdAt), sync: 'ok', remote: true, f: r.f });
     });
   }
@@ -784,24 +800,26 @@ const SYNC_LBL = { ok: ['ok','✓ Đã sync'], fail: ['fail','✕ Lỗi sync'], 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
 function renderList() {
   // Chỉ hiện đơn chưa hoàn thành: đơn đã chuyển "Đã ship" trên Google Sheet bị ẩn.
-  const all = mergedItems();
+  const all = mergedItems(), shipped = shippedItems();
   const canSetStatus = !!loadRemote(); // chỉ khi Apps Script đã là bản mới (đọc được danh sách)
-  currentItems = Object.fromEntries(all.map(o => [o.id, o]));
+  currentItems = Object.fromEntries([...all, ...shipped].map(o => [o.id, o]));
+  $('#shipCount').textContent = shipped.length ? '(' + shipped.length + ')' : '';
   const b = $('#countBadge'); b.textContent = all.length; b.classList.toggle('hide', !all.length);
-  $('#countBadge2').textContent = all.length;
+  $('#countBadge2').textContent = filter === 'SHIP' ? shipped.length : all.length;
+  $('#listTitleTxt').textContent = filter === 'SHIP' ? 'Đã ship hôm nay' : 'Đơn chưa hoàn thành';
   const q = $('#search').value.trim().toLowerCase();
-  const list = all.filter(o =>
-    (filter === 'ALL' || o.branch === filter || (filter === 'FAIL' && (o.sync === 'fail' || o.sync === 'off'))) &&
+  const list = (filter === 'SHIP' ? shipped : all).filter(o =>
+    (filter === 'SHIP' || filter === 'ALL' || o.branch === filter || (filter === 'FAIL' && (o.sync === 'fail' || o.sync === 'off'))) &&
     (!q || (String(o.code || '') + ' ' + String(o.text)).toLowerCase().includes(q)));
   $('#clearAllBtn').classList.toggle('hide', !loadOrders().length);
   if (!list.length) {
-    $('#orderList').innerHTML = `<div class="empty"><div>🗂️</div>${all.length ? 'Không có đơn phù hợp' : 'Không có đơn nào đang chờ xử lý'}</div>`;
+    $('#orderList').innerHTML = `<div class="empty"><div>🗂️</div>${filter === 'SHIP' ? (shipped.length ? 'Không có đơn phù hợp' : 'Hôm nay chưa có đơn nào đã ship') : all.length ? 'Không có đơn phù hợp' : 'Không có đơn nào đang chờ xử lý'}</div>`;
     return;
   }
   $('#orderList').innerHTML = list.map(o => {
     const [cls, txt] = SYNC_LBL[o.sync] || SYNC_LBL.off;
     const d = new Date(o.ts);
-    const when = o.ts ? `${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}` : '';
+    const when = o.shippedAt ? 'Ship lúc ' + String(o.shippedAt).match(/\d{1,2}:\d{2}/)?.[0] : o.ts ? `${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}` : '';
     return `<div class="order${editing && editing.id === o.id ? ' editing' : ''}" data-id="${esc(o.id)}">
       <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>&nbsp; ${when}</span>
       ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(o.code && /^Đơn \d+$/.test(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
