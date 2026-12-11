@@ -9,26 +9,26 @@ const STATUSES = ['Đơn mới', 'Đã bọc', 'Đã ship'];
 const HEADERS = ['Trạng thái', 'Mã đơn', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
   'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
   'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship'];
-// Cột (tính từ 1): A Trạng thái, B Mã đơn ("Đơn 5"), S Nội dung copy, T ID hệ thống (mã duy nhất do app tạo).
+// Cột (tính từ 1): A Trạng thái, B Mã đơn ("HN5"/"SG5"), S Nội dung copy, T ID hệ thống (mã duy nhất do app tạo).
 const COL_CODE = 2, COL_TEXT = 19, COL_ID = 20, COL_SHIP = 21;
 const TZ = 'Asia/Ho_Chi_Minh';
-const MAX_CODE = 99; // Đơn 1 → Đơn 99 rồi quay lại Đơn 1, đếm riêng từng chi nhánh
+const MAX_CODE = 99; // HN1 → HN99 rồi quay lại HN1 (SG tương tự), đếm riêng từng chi nhánh
 
-// Số đơn tiếp theo = số của dòng cuối có mã "Đơn N" + 1 (quá 99 thì về 1).
-function nextCode_(sh) {
+// Mã tiếp theo = số của dòng cuối có mã "HN5"/"SG5" (hoặc mã cũ "Đơn 5") + 1, quá 99 thì về 1.
+function nextCode_(sh, branch) {
   const last = sh.getLastRow();
   if (last >= 2) {
     const codes = sh.getRange(2, COL_CODE, last - 1, 1).getDisplayValues().flat();
     for (let i = codes.length - 1; i >= 0; i--) {
-      const m = String(codes[i]).match(/^Đơn (\d+)$/);
-      if (m) return 'Đơn ' + (Number(m[1]) % MAX_CODE + 1);
+      const m = String(codes[i]).match(/^(?:HN|SG)(\d+)$|^Đơn (\d+)$/);
+      if (m) return branch + (Number(m[1] || m[2]) % MAX_CODE + 1);
     }
   }
-  return 'Đơn 1';
+  return branch + '1';
 }
-// Chèn số đơn vào dòng đầu nội dung copy: "🟢 ĐƠN SG – ..." → "🟢 Đơn 5 SG – ..."
+// Chèn mã vào dòng đầu nội dung copy: "🟢 ĐƠN SG – ..." → "🟢 SG5 – ..." (mã cũ "Đơn 5" → "🟢 Đơn 5 SG – ...")
 function withCode_(text, code) {
-  return String(text || '').replace(/^(\S+) ĐƠN (HN|SG)/, '$1 ' + code + ' $2');
+  return String(text || '').replace(/^(\S+) ĐƠN (HN|SG)/, /^Đơn/.test(code) ? '$1 ' + code + ' $2' : '$1 ' + code);
 }
 // Ghi / xoá "Thời gian ship" (cột U) theo trạng thái của dòng. Trả về thời gian ship dạng chữ (hoặc '').
 function markShip_(sh, row, status) {
@@ -76,7 +76,7 @@ function doPost(e) {
     // Chống ghi trùng khi app gửi lại (retry) cùng một đơn.
     const dup = findRow_(sh, d.id);
     if (dup !== -1) return json({ ok: true, duplicate: true, code: sh.getRange(dup, COL_CODE).getDisplayValue() });
-    const code = nextCode_(sh);
+    const code = nextCode_(sh, d.branch);
     sh.appendRow([STATUSES[0], code, d.createdAt, d.branch, d.staff, d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
       d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
       d.paymentType, d.paymentPartAmount, d.notes, withCode_(d.text, code), d.id]);

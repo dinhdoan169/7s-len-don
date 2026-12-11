@@ -549,8 +549,11 @@ async function postToSheet(payload) {
   if (!res.ok || j.ok === false) throw new Error(j.error || 'HTTP ' + res.status);
   return j;
 }
-// Chèn số đơn vào dòng đầu nội dung copy: "🟢 ĐƠN SG – ..." → "🟢 Đơn 5 SG – ..."
-const withCode = (text, code) => code ? String(text).replace(/^(\S+) ĐƠN (HN|SG)/, '$1 ' + code + ' $2') : text;
+// Mã đơn: HN1…HN99, SG1…SG99 (đơn cũ có thể còn dạng "Đơn 5").
+const isCode = c => /^(Đơn \d+|(HN|SG)\d+)$/.test(c || '');
+const codeName = (code, branch) => !isCode(code) ? '' : /^Đơn/.test(code) ? code + ' ' + branch : code;
+// Chèn mã vào dòng đầu nội dung copy: "🟢 ĐƠN SG – ..." → "🟢 SG5 – ..."
+const withCode = (text, code) => !code ? text : String(text).replace(/^(\S+) ĐƠN (HN|SG)/, /^Đơn/.test(code) ? '$1 ' + code + ' $2' : '$1 ' + code);
 async function syncOrder(id, quiet) {
   const orders = loadOrders(); const o = orders.find(x => x.id === id); if (!o) return;
   if (!loadCfg().url) { o.sync = 'off'; saveOrders(orders); renderList(); return { st: 'off' }; }
@@ -611,9 +614,9 @@ function setEditMode(on) {
 }
 function startEdit(id) {
   const item = currentItems[id]; if (!item) return;
-  editing = { id, branch: item.branch, code: item.code && /^Đơn \d+$/.test(item.code) ? item.code : '', remote: !!item.remote };
+  editing = { id, branch: item.branch, code: isCode(item.code) ? item.code : '', remote: !!item.remote };
   fillForm(formValuesOf(item));
-  $('#editLabel').textContent = (editing.code || 'đơn') + ' ' + item.branch;
+  $('#editLabel').textContent = codeName(editing.code, item.branch) || 'đơn ' + item.branch;
   setEditMode(true);
   if (getComputedStyle($('.seg')).display !== 'none') $('#tabFormBtn').click(); // điện thoại: chuyển sang tab biểu mẫu
   renderList();
@@ -652,7 +655,7 @@ async function saveEdit() {
     }
     const copied = await copying;
     editing = null; setEditMode(false); resetForm(); renderList();
-    toast(`💾 Đã lưu ${ed.code || 'đơn'} ${ed.branch}${copied ? ' & copy nội dung mới' : ''}`);
+    toast(`💾 Đã lưu ${codeName(ed.code, ed.branch) || 'đơn ' + ed.branch}${copied ? ' & copy nội dung mới' : ''}`);
   } catch (e) {
     toast('Không lưu được: ' + e.message, true);
   } finally { $('#editSave').disabled = false; }
@@ -677,7 +680,7 @@ async function send(branch) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   toast('⏳ Đang lấy số đơn…');
   const [r, copied] = await Promise.all([synced, copying]);
-  const label = r && r.code ? `${r.code} ${branch}` : `đơn ${branch}`;
+  const label = (r && codeName(r.code, branch)) || `đơn ${branch}`;
   if (copied === 'full') toast(`✅ ${label}: đã copy & lưu`);
   else if (copied === 'nocode') toast(`✅ Đã copy ${label}${r && r.code ? ' (chưa kèm số – bấm Copy trong danh sách để copy lại)' : ''}`);
   else toast(`Đã lưu ${label} (không copy được – bấm Copy trong danh sách)`, true);
@@ -697,7 +700,7 @@ const STATUS_LIST = ['Đơn mới', 'Đã bọc', DONE_STATUS];
 // Đổi trạng thái đơn ngay trong app → ghi vào cột Trạng thái trên Google Sheet.
 async function setStatus(id, status, el) {
   const o = currentItems[id]; if (!o || (o.status || STATUS_LIST[0]) === status) return;
-  if (status === DONE_STATUS && !confirm('Chuyển ' + (o.code || '#' + id) + ' ' + o.branch + ' sang "Đã ship"? Đơn sẽ chuyển sang tab Đã ship.')) return;
+  if (status === DONE_STATUS && !confirm('Chuyển ' + (codeName(o.code, o.branch) || '#' + id + ' ' + o.branch) + ' sang "Đã ship"? Đơn sẽ chuyển sang tab Đã ship.')) return;
   el.classList.add('busy');
   try {
     const res = await fetch(loadCfg().url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -714,7 +717,7 @@ async function setStatus(id, status, el) {
 // Xoá đơn: đơn đã lên Google Sheet thì xoá luôn dòng trên Sheet (mọi máy đều mất đơn này); đơn chưa sync chỉ xoá trên máy.
 async function deleteOrder(id, el) {
   const o = currentItems[id] || loadOrders().find(x => x.id === id); if (!o) return;
-  const name = (o.code && /^Đơn \d+$/.test(o.code) ? o.code : '#' + id) + ' ' + o.branch;
+  const name = codeName(o.code, o.branch) || '#' + id + ' ' + o.branch;
   const dropLocal = () => {
     saveOrders(loadOrders().filter(x => x.id !== id));
     const r = loadRemote(); if (r) { r.orders = r.orders.filter(x => x.id !== id); localStorage.setItem(LS_REMOTE, JSON.stringify(r)); }
@@ -822,7 +825,7 @@ function renderList() {
     const when = o.shippedAt ? 'Ship lúc ' + String(o.shippedAt).match(/\d{1,2}:\d{2}/)?.[0] : o.ts ? `${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}` : '';
     return `<div class="order${editing && editing.id === o.id ? ' editing' : ''}" data-id="${esc(o.id)}">
       <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>&nbsp; ${when}</span>
-      ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(o.code && /^Đơn \d+$/.test(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
+      ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
       <pre class="otext">${esc(o.text)}</pre>
       <div class="obtns"><button data-act="copy">Copy</button>${canEdit(o) ? '<button data-act="edit">Sửa</button>' : ''}<button data-act="more">Mở rộng</button>
       ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}<button class="del" data-act="del">Xoá</button></div>
