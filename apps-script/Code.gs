@@ -48,6 +48,7 @@ function doPost(e) {
     if (d.test) return json({ ok: true, test: true });
     if (d.action === 'setStatus') return setStatus_(d);
     if (d.action === 'update') return updateOrder_(d);
+    if (d.action === 'delete') return deleteOrder_(d);
     const name = SHEET_BY_BRANCH[d.branch];
     if (!name) return json({ ok: false, error: 'Chi nhánh không hợp lệ: ' + d.branch });
     const sh = getSheet_(name);
@@ -127,6 +128,16 @@ function updateOrder_(d) {
     d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
     d.paymentType, d.paymentPartAmount, d.notes, withCode_(d.text, code)]]);
   return json({ ok: true, code: code });
+}
+
+// Xoá đơn: xoá hẳn dòng của đơn trên tab chi nhánh.
+function deleteOrder_(d) {
+  const name = SHEET_BY_BRANCH[d.branch];
+  const sh = name && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  const row = sh ? findRow_(sh, d.id) : -1;
+  if (row === -1) return json({ ok: false, error: 'Không tìm thấy đơn để xoá' });
+  sh.deleteRow(row);
+  return json({ ok: true, deleted: true });
 }
 
 function getSheet_(name) {

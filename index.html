@@ -717,6 +717,29 @@ async function setStatus(id, status, el) {
     toast(status === DONE_STATUS ? '🚚 Đã chuyển sang Đã ship' : '✓ Đã cập nhật: ' + status);
   } catch (e) { el.classList.remove('busy'); toast('Không cập nhật được trạng thái: ' + e.message, true); }
 }
+// Xoá đơn: đơn đã lên Google Sheet thì xoá luôn dòng trên Sheet (mọi máy đều mất đơn này); đơn chưa sync chỉ xoá trên máy.
+async function deleteOrder(id, el) {
+  const o = currentItems[id] || loadOrders().find(x => x.id === id); if (!o) return;
+  const name = (o.code && /^Đơn \d+$/.test(o.code) ? o.code : '#' + id) + ' ' + o.branch;
+  const dropLocal = () => {
+    saveOrders(loadOrders().filter(x => x.id !== id));
+    const r = loadRemote(); if (r) { r.orders = r.orders.filter(x => x.id !== id); localStorage.setItem(LS_REMOTE, JSON.stringify(r)); }
+    if (editing && editing.id === id) cancelEdit();
+    renderList();
+  };
+  if (o.sync !== 'ok') { if (confirm('Xoá ' + name + ' khỏi máy này? (Đơn chưa lên Google Sheet)')) { dropLocal(); toast('🗑️ Đã xoá ' + name); } return; }
+  if (!confirm('Xoá ' + name + ' khỏi Google Sheet?\nĐơn sẽ mất trên mọi máy và không khôi phục được.')) return;
+  el.disabled = true; el.textContent = 'Đang xoá…';
+  try {
+    const res = await fetch(loadCfg().url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'delete', id, branch: o.branch }) });
+    const j = await res.json();
+    if (!j.ok && /Không tìm thấy/.test(j.error || '')) { dropLocal(); return toast('🗑️ ' + name + ' đã bị xoá trên Sheet từ trước'); }
+    if (!j.ok) throw new Error(j.error || 'lỗi');
+    if (!j.deleted) throw new Error('Apps Script chưa cập nhật bản có chức năng xoá');
+    dropLocal(); toast('🗑️ Đã xoá ' + name + ' khỏi Google Sheet');
+  } catch (e) { el.disabled = false; el.textContent = 'Xoá'; toast('Không xoá được: ' + e.message, true); }
+}
 let statusBusy = false;
 // Danh sách đơn chưa hoàn thành đọc từ Google Sheet (dùng chung cho mọi máy), lưu tạm để mở app không mạng vẫn thấy.
 const loadRemote = () => { try { return JSON.parse(localStorage.getItem(LS_REMOTE)); } catch { return null; } };
@@ -791,7 +814,7 @@ function renderList() {
       ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(o.code && /^Đơn \d+$/.test(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
       <pre class="otext">${esc(o.text)}</pre>
       <div class="obtns"><button data-act="copy">Copy</button>${canEdit(o) ? '<button data-act="edit">Sửa</button>' : ''}<button data-act="more">Mở rộng</button>
-      ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}${o.remote ? '' : '<button class="del" data-act="del">Xoá</button>'}</div>
+      ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}<button class="del" data-act="del">Xoá</button></div>
       ${o.sync === 'ok' && canSetStatus ? `<div class="stsel">${STATUS_LIST.map((st, i) =>
         `<button class="s${i}${(o.status || STATUS_LIST[0]) === st ? ' on' : ''}" data-status="${st}">${st}</button>`).join('')}</div>` : ''}
     </div>`;
@@ -853,7 +876,7 @@ document.addEventListener('click', e => {
     if (act.dataset.act === 'copy') copyText(o.text).then(ok => toast(ok ? '📋 Đã copy đơn' : 'Không copy được', !ok));
     if (act.dataset.act === 'more') { const p = act.closest('.order').querySelector('.otext'); p.classList.toggle('open'); act.textContent = p.classList.contains('open') ? 'Thu gọn' : 'Mở rộng'; }
     if (act.dataset.act === 'sync') { if (!loadCfg().url) { toast('Chưa cài Google Sheets', true); openCfg(); } else syncOrder(id).then(r => r.st === 'ok' && toast('✅ Đã đồng bộ' + (r.code ? ': ' + r.code : ''))); }
-    if (act.dataset.act === 'del' && confirm('Xoá đơn này khỏi thiết bị?')) { saveOrders(loadOrders().filter(x => x.id !== id)); renderList(); }
+    if (act.dataset.act === 'del') deleteOrder(id, act);
   }
 });
 $('#notesEnabled').addEventListener('change', applyVisibility);
