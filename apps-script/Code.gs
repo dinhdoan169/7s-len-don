@@ -8,9 +8,11 @@ const SHEET_BY_BRANCH = { HN: 'Hà Nội', SG: 'Sài Gòn' };
 const STATUSES = ['Đơn mới', 'Đã bọc', 'Đã ship'];
 const HEADERS = ['Trạng thái', 'Mã đơn', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
   'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
-  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship'];
-// Cột (tính từ 1): A Trạng thái, B Mã đơn ("HN5"/"SG5"), S Nội dung copy, T ID hệ thống (mã duy nhất do app tạo).
-const COL_CODE = 2, COL_TEXT = 19, COL_ID = 20, COL_SHIP = 21;
+  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship', 'Bill'];
+const BILLS = ['Chưa bill', 'Đã bill'];
+// Cột (tính từ 1): A Trạng thái, B Mã đơn ("HN5"/"SG5"), S Nội dung copy, T ID hệ thống (mã duy nhất do app tạo),
+// U Thời gian ship, V Bill (Chưa bill / Đã bill).
+const COL_CODE = 2, COL_TEXT = 19, COL_ID = 20, COL_SHIP = 21, COL_BILL = 22;
 const TZ = 'Asia/Ho_Chi_Minh';
 const MAX_CODE = 99; // HN1 → HN99 rồi quay lại HN1 (SG tương tự), đếm riêng từng chi nhánh
 
@@ -70,6 +72,7 @@ function doPost(e) {
     if (d.action === 'setStatus') return setStatus_(d);
     if (d.action === 'update') return updateOrder_(d);
     if (d.action === 'delete') return deleteOrder_(d);
+    if (d.action === 'setBill') return setBill_(d);
     const name = SHEET_BY_BRANCH[d.branch];
     if (!name) return json({ ok: false, error: 'Chi nhánh không hợp lệ: ' + d.branch });
     const sh = getSheet_(name);
@@ -79,10 +82,12 @@ function doPost(e) {
     const code = nextCode_(sh, d.branch);
     sh.appendRow([STATUSES[0], code, d.createdAt, d.branch, d.staff, d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
       d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
-      d.paymentType, d.paymentPartAmount, d.notes, withCode_(d.text, code), d.id]);
+      d.paymentType, d.paymentPartAmount, d.notes, withCode_(d.text, code), d.id, '', BILLS[0]]);
     // Đảm bảo ô trạng thái của dòng mới luôn có danh sách chọn (kể cả khi vượt dòng 1000).
     sh.getRange(sh.getLastRow(), 1).setDataValidation(
       SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build());
+    sh.getRange(sh.getLastRow(), COL_BILL).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(BILLS, true).setAllowInvalid(false).build());
     return json({ ok: true, code: code });
   } catch (err) {
     return json({ ok: false, error: String(err) });
@@ -115,7 +120,7 @@ function doGet(e) {
       statuses[id] = r[0];
       const shipped = v[COL_SHIP - 1] instanceof Date ? fmtTime_(v[COL_SHIP - 1]) : '';
       if (r[0] === STATUSES[2] && shipped.slice(-10) !== today) return; // đã ship từ hôm trước → không trả về
-      orders.push({ status: r[0], id: id, shippedAt: shipped, code: r[COL_CODE - 1], createdAt: r[2], branch: r[3] || b,
+      orders.push({ status: r[0], id: id, shippedAt: shipped, bill: r[COL_BILL - 1] || BILLS[0], code: r[COL_CODE - 1], createdAt: r[2], branch: r[3] || b,
         text: r[COL_TEXT - 1] || [r[5], r[6], r[7], r[8]].filter(String).join('\n'),
         // các trường để app điền sẵn khi bấm "Sửa"
         f: { productInfo: r[5], destination: r[6], phone: r[7], address: r[8], hiddenMessage: r[9], card: r[10],
@@ -155,6 +160,18 @@ function updateOrder_(d) {
     d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
     d.paymentType, d.paymentPartAmount, d.notes, withCode_(d.text, code)]]);
   return json({ ok: true, code: code });
+}
+
+// Đổi Chưa bill / Đã bill (cột V).
+function setBill_(d) {
+  if (BILLS.indexOf(d.bill) === -1) return json({ ok: false, error: 'Giá trị bill không hợp lệ: ' + d.bill });
+  const name = SHEET_BY_BRANCH[d.branch];
+  const sh = name && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  const row = sh ? findRow_(sh, d.id) : -1;
+  if (row === -1) return json({ ok: false, error: 'Không tìm thấy đơn ' + d.id });
+  if (sh.getRange(1, COL_BILL).getValue() !== HEADERS[COL_BILL - 1]) sh.getRange(1, COL_BILL).setValue(HEADERS[COL_BILL - 1]);
+  sh.getRange(row, COL_BILL).setValue(d.bill);
+  return json({ ok: true, bill: d.bill });
 }
 
 // Xoá đơn: xoá hẳn dòng của đơn trên tab chi nhánh.

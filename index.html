@@ -86,6 +86,8 @@ textarea{min-height:64px}
 .tag.HN{background:var(--pink)}.tag.SG{background:var(--green)}
 .sync{font-size:12px;font-weight:600}
 .sync.ok{color:var(--green)}.sync.fail{color:var(--red)}.sync.pending{color:var(--orange)}.sync.off{color:var(--sub)}
+.bill{margin-left:auto;margin-right:8px;border:1px solid #f0b4b6;background:#fdf0f0;color:var(--red);border-radius:12px;padding:2px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.bill.done{border-color:#8fd8b3;background:#eafaf2;color:var(--green)}
 .oid{font-size:15px;font-weight:800;color:var(--pink);white-space:nowrap}
 .stsel{display:flex;gap:6px;margin-top:8px}
 .stsel button{flex:1;border:1px solid var(--line);background:#fff;border-radius:var(--radius);padding:6px 2px;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}
@@ -738,6 +740,24 @@ async function deleteOrder(id, el) {
     dropLocal(); toast('🗑️ Đã xoá ' + name + ' khỏi Google Sheet');
   } catch (e) { el.disabled = false; el.textContent = 'Xoá'; toast('Không xoá được: ' + e.message, true); }
 }
+// Chưa bill ⇄ Đã bill → ghi vào cột Bill trên Google Sheet.
+const BILL_DONE = 'Đã bill', BILL_NOT = 'Chưa bill';
+async function toggleBill(id, el) {
+  const o = currentItems[id]; if (!o || !o.bill) return;
+  const bill = o.bill === BILL_DONE ? BILL_NOT : BILL_DONE;
+  el.disabled = true; el.textContent = '…';
+  try {
+    const res = await fetch(loadCfg().url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'setBill', id, branch: o.branch, bill }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'lỗi');
+    if (j.bill !== bill) throw new Error('Apps Script chưa cập nhật bản có cột Bill');
+    const r = loadRemote();
+    if (r) { const it = r.orders.find(x => x.id === id); if (it) it.bill = bill; localStorage.setItem(LS_REMOTE, JSON.stringify(r)); }
+    renderList();
+    toast((codeName(o.code, o.branch) || 'Đơn') + ': ' + bill);
+  } catch (e) { el.disabled = false; el.textContent = o.bill; toast('Không đổi được bill: ' + e.message, true); }
+}
 let statusBusy = false;
 // Danh sách đơn chưa hoàn thành đọc từ Google Sheet (dùng chung cho mọi máy), lưu tạm để mở app không mạng vẫn thấy.
 const loadRemote = () => { try { return JSON.parse(localStorage.getItem(LS_REMOTE)); } catch { return null; } };
@@ -776,7 +796,7 @@ const isShippedToday = r => !!r.shippedAt && String(r.shippedAt).includes(todayV
 function shippedItems() {
   const remote = loadRemote(); if (!remote) return [];
   return remote.orders.filter(r => r.status === DONE_STATUS && isShippedToday(r))
-    .map(r => ({ id: r.id, code: r.code, branch: r.branch, status: r.status, text: r.text, ts: parseViTime(r.createdAt), shipTs: parseViTime(r.shippedAt),
+    .map(r => ({ id: r.id, code: r.code, branch: r.branch, status: r.status, bill: r.bill, text: r.text, ts: parseViTime(r.createdAt), shipTs: parseViTime(r.shippedAt),
                  shippedAt: r.shippedAt, sync: 'ok', remote: true, f: r.f }))
     .sort((a, b) => b.shipTs - a.shipTs);
 }
@@ -786,7 +806,7 @@ function mergedItems() {
     remote.orders.forEach(r => {
       seen.add(r.id);
       if (r.status === DONE_STATUS) return;
-      items.push({ id: r.id, code: r.code, branch: r.branch, status: r.status, text: r.text, ts: parseViTime(r.createdAt), sync: 'ok', remote: true, f: r.f });
+      items.push({ id: r.id, code: r.code, branch: r.branch, status: r.status, bill: r.bill, text: r.text, ts: parseViTime(r.createdAt), sync: 'ok', remote: true, f: r.f });
     });
   }
   local.forEach(o => {
@@ -836,6 +856,7 @@ function renderList() {
     const when = o.shippedAt ? 'Ship lúc ' + String(o.shippedAt).match(/\d{1,2}:\d{2}/)?.[0] : o.ts ? `${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}` : '';
     return `<div class="order${editing && editing.id === o.id ? ' editing' : ''}" data-id="${esc(o.id)}">
       <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>&nbsp; ${when}</span>
+      ${o.bill ? `<button class="bill${o.bill === BILL_DONE ? ' done' : ''}" data-bill title="Bấm để đổi">${esc(o.bill)}</button>` : ''}
       ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
       <pre class="otext">${esc(o.text)}</pre>
       ${(m => m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : '')(moneyLine(o))}
@@ -893,6 +914,8 @@ document.addEventListener('click', e => {
   }
   const f = e.target.closest('[data-filter]');
   if (f) { filter = f.dataset.filter; $$('[data-filter]').forEach(b => b.classList.toggle('on', b === f)); renderList(); return; }
+  const bb = e.target.closest('[data-bill]');
+  if (bb) return toggleBill(bb.closest('.order').dataset.id, bb);
   const stb = e.target.closest('.stsel [data-status]');
   if (stb) return setStatus(stb.closest('.order').dataset.id, stb.dataset.status, stb.parentElement);
   const act = e.target.closest('[data-act]');
