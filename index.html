@@ -91,6 +91,8 @@ textarea{min-height:64px}
 .stsel button{flex:1;border:1px solid var(--line);background:#fff;border-radius:var(--radius);padding:6px 2px;font-size:12px;font-weight:600;color:var(--sub);cursor:pointer}
 .stsel button.on.s0{border-color:#f5c26b;background:#fff7e6;color:#b36b00}.stsel button.on.s1{border-color:#9cc0f5;background:#edf4ff;color:var(--blue)}.stsel button.on.s2{border-color:#8fd8b3;background:#eafaf2;color:var(--green)}
 .stsel.busy{opacity:.5;pointer-events:none}
+.omoney{font-size:14px;font-weight:700;margin:0 0 6px;padding:6px 10px;border-radius:var(--radius);background:var(--pink-bg);color:var(--text)}
+.omoney span{font-weight:500;color:var(--sub)}
 .otext{white-space:pre-wrap;font-size:13px;max-height:8.4em;overflow:hidden;font-family:inherit;margin:0;color:var(--text)}
 .otext.open{max-height:none}
 .obtns{display:flex;gap:16px;margin-top:8px;padding-top:8px;border-top:1px solid var(--sep)}
@@ -800,6 +802,16 @@ function mergedItems() {
   return items.sort((a, b) => b.ts - a.ts);
 }
 const SYNC_LBL = { ok: ['ok','✓ Đã sync'], fail: ['fail','✕ Lỗi sync'], pending: ['pending','… Đang sync'], off: ['off','Chưa sync'] };
+// Dòng "Số tiền": tiền hàng + ship = tổng (thanh toán); đơn Shopee chỉ hiện tiền hàng (Shopee).
+function moneyLine(o) {
+  const f = o.f || loadOrders().find(x => x.id === o.id); if (!f) return '';
+  const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(x) ? x : 0; };
+  const a = n(f.amount), sh = n(f.shipFee), pay = label('paymentType', f.paymentType);
+  if (!a && !sh) return '';
+  if (isShopeeDest(f.destination) || /shopee/i.test(label('destination', f.destination)) || pay === SHOPEE) return `${a} (Shopee)`;
+  const part = n(f.paymentPartAmount);
+  return `${a} + ${sh} = ${a + sh} (${pay}${/1 phần/.test(pay) && part ? ' – thu ' + part : ''})`;
+}
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
 function renderList() {
   // Chỉ hiện đơn chưa hoàn thành: đơn đã chuyển "Đã ship" trên Google Sheet bị ẩn.
@@ -826,6 +838,7 @@ function renderList() {
     return `<div class="order${editing && editing.id === o.id ? ' editing' : ''}" data-id="${esc(o.id)}">
       <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>&nbsp; ${when}</span>
       ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
+      ${(m => m ? `<div class="omoney"><span>Số tiền:</span> ${esc(m)}</div>` : '')(moneyLine(o))}
       <pre class="otext">${esc(o.text)}</pre>
       <div class="obtns"><button data-act="copy">Copy</button>${canEdit(o) ? '<button data-act="edit">Sửa</button>' : ''}<button data-act="more">Mở rộng</button>
       ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}<button class="del" data-act="del">Xoá</button></div>
