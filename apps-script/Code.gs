@@ -2,25 +2,47 @@
  * Apps Script nhận đơn từ ứng dụng "Lên đơn lẻ 7senses" và ghi vào Google Sheet.
  * Cài đặt: Tiện ích mở rộng → Apps Script → dán file này → Triển khai → Ứng dụng web
  * (Thực thi với: Tôi, Quyền truy cập: Bất kỳ ai) → copy URL /exec vào app.
+ *
+ * Các cột được tìm THEO TÊN TIÊU ĐỀ ở dòng 1, nên có thể kéo / sắp xếp lại thứ tự cột trên Sheet
+ * thoải mái — chỉ cần giữ nguyên tên tiêu đề.
  */
 // Mỗi chi nhánh một tab: đơn HN vào tab "Hà Nội", đơn SG vào tab "Sài Gòn".
 const SHEET_BY_BRANCH = { HN: 'Hà Nội', SG: 'Sài Gòn' };
 const STATUSES = ['Đơn mới', 'Đã bọc', 'Đã ship'];
-const HEADERS = ['Trạng thái', 'Mã đơn', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
-  'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
-  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship', 'Bill'];
 const BILLS = ['Chưa bill', 'Đã bill'];
-// Cột (tính từ 1): A Trạng thái, B Mã đơn ("HN5"/"SG5"), S Nội dung copy, T ID hệ thống (mã duy nhất do app tạo),
-// U Thời gian ship, V Bill (Chưa bill / Đã bill).
-const COL_CODE = 2, COL_TEXT = 19, COL_ID = 20, COL_SHIP = 21, COL_BILL = 22;
+// Thứ tự cột khi tạo tab mới (tab đã có thì đọc theo tên tiêu đề, không phụ thuộc thứ tự).
+const HEADERS = ['Trạng thái', 'Mã đơn', 'Bill', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
+  'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
+  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship'];
+const H = {
+  status: 'Trạng thái', code: 'Mã đơn', bill: 'Bill', createdAt: 'Thời gian', branch: 'Chi nhánh', staff: 'Nhân viên',
+  productInfo: 'Sản phẩm', destination: 'Phạm vi', phone: 'SĐT', address: 'Địa chỉ', hiddenMessage: 'Thông điệp ẩn',
+  card: 'Thiệp', shipType: 'Vận chuyển', amount: 'Tiền hàng (K)', shipFee: 'Phí ship (K)', total: 'Tổng (K)',
+  paymentType: 'Thanh toán', paymentPartAmount: 'Thu COD 1 phần (K)', notes: 'Ghi chú', text: 'Nội dung copy',
+  id: 'ID hệ thống', shippedAt: 'Thời gian ship'
+};
 const TZ = 'Asia/Ho_Chi_Minh';
 const MAX_CODE = 99; // HN1 → HN99 rồi quay lại HN1 (SG tương tự), đếm riêng từng chi nhánh
 
+// Vị trí cột (tính từ 1) theo tên tiêu đề. Thiếu cột nào thì tự thêm vào cuối.
+function cols_(sh) {
+  const width = Math.max(sh.getLastColumn(), 1);
+  const head = sh.getRange(1, 1, 1, width).getDisplayValues()[0].map(function (s) { return String(s).trim(); });
+  const c = {};
+  Object.keys(H).forEach(function (k) {
+    let i = head.indexOf(H[k]);
+    if (i === -1) { head.push(H[k]); i = head.length - 1; sh.getRange(1, i + 1).setValue(H[k]).setFontWeight('bold'); }
+    c[k] = i + 1;
+  });
+  c.width = head.length;
+  return c;
+}
+
 // Mã tiếp theo = số của dòng cuối có mã "HN5"/"SG5" (hoặc mã cũ "Đơn 5") + 1, quá 99 thì về 1.
-function nextCode_(sh, branch) {
+function nextCode_(sh, c, branch) {
   const last = sh.getLastRow();
   if (last >= 2) {
-    const codes = sh.getRange(2, COL_CODE, last - 1, 1).getDisplayValues().flat();
+    const codes = sh.getRange(2, c.code, last - 1, 1).getDisplayValues().flat();
     for (let i = codes.length - 1; i >= 0; i--) {
       const m = String(codes[i]).match(/^(?:HN|SG)(\d+)$|^Đơn (\d+)$/);
       if (m) return branch + (Number(m[1] || m[2]) % MAX_CODE + 1);
@@ -32,9 +54,9 @@ function nextCode_(sh, branch) {
 function withCode_(text, code) {
   return String(text || '').replace(/^(\S+) ĐƠN (HN|SG)/, /^Đơn/.test(code) ? '$1 ' + code + ' $2' : '$1 ' + code);
 }
-// Ghi / xoá "Thời gian ship" (cột U) theo trạng thái của dòng. Trả về thời gian ship dạng chữ (hoặc '').
-function markShip_(sh, row, status) {
-  const cell = sh.getRange(row, COL_SHIP);
+// Ghi / xoá "Thời gian ship" theo trạng thái của dòng. Trả về thời gian ship dạng chữ (hoặc '').
+function markShip_(sh, c, row, status) {
+  const cell = sh.getRange(row, c.shippedAt);
   if (status !== STATUSES[2]) { cell.clearContent(); return ''; }
   if (cell.getValue() instanceof Date) return fmtTime_(cell.getValue());
   const now = new Date();
@@ -47,20 +69,26 @@ function fmtTime_(d) { return Utilities.formatDate(d, TZ, 'HH:mm:ss dd/MM/yyyy')
 function onEdit(e) {
   const sh = e.range.getSheet();
   const isBranch = Object.keys(SHEET_BY_BRANCH).some(function (b) { return SHEET_BY_BRANCH[b] === sh.getName(); });
-  if (!isBranch || e.range.getColumn() > 1 || e.range.getLastColumn() < 1) return;
-  if (sh.getRange(1, COL_SHIP).getValue() !== HEADERS[COL_SHIP - 1]) sh.getRange(1, COL_SHIP).setValue(HEADERS[COL_SHIP - 1]);
-  for (let r = Math.max(2, e.range.getRow()); r <= e.range.getLastRow(); r++) markShip_(sh, r, sh.getRange(r, 1).getDisplayValue());
+  if (!isBranch || e.range.getLastRow() < 2) return;
+  const c = cols_(sh);
+  if (e.range.getColumn() > c.status || e.range.getLastColumn() < c.status) return;
+  for (let r = Math.max(2, e.range.getRow()); r <= e.range.getLastRow(); r++) markShip_(sh, c, r, sh.getRange(r, c.status).getDisplayValue());
 }
 
-// Tìm dòng theo ID hệ thống (cột T); dòng cũ chưa có cột T thì so với cột B.
-function findRow_(sh, id) {
+// Tìm dòng theo ID hệ thống; dòng cũ chưa có ID thì so với Mã đơn.
+function findRow_(sh, c, id) {
   const last = sh.getLastRow();
   if (last < 2) return -1;
-  const rows = sh.getRange(2, 1, last - 1, COL_ID).getDisplayValues();
+  const rows = sh.getRange(2, 1, last - 1, c.width).getDisplayValues();
   for (let i = 0; i < rows.length; i++) {
-    if (rows[i][COL_ID - 1] === String(id) || (!rows[i][COL_ID - 1] && rows[i][COL_CODE - 1] === String(id))) return i + 2;
+    const rid = rows[i][c.id - 1];
+    if (rid === String(id) || (!rid && rows[i][c.code - 1] === String(id))) return i + 2;
   }
   return -1;
+}
+function branchSheet_(branch) {
+  const name = SHEET_BY_BRANCH[branch];
+  return name ? SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name) : null;
 }
 
 function doPost(e) {
@@ -75,18 +103,26 @@ function doPost(e) {
     if (d.action === 'setBill') return setBill_(d);
     const name = SHEET_BY_BRANCH[d.branch];
     if (!name) return json({ ok: false, error: 'Chi nhánh không hợp lệ: ' + d.branch });
-    const sh = getSheet_(name);
+    const sh = getSheet_(name), c = cols_(sh);
     // Chống ghi trùng khi app gửi lại (retry) cùng một đơn.
-    const dup = findRow_(sh, d.id);
-    if (dup !== -1) return json({ ok: true, duplicate: true, code: sh.getRange(dup, COL_CODE).getDisplayValue() });
-    const code = nextCode_(sh, d.branch);
-    sh.appendRow([STATUSES[0], code, d.createdAt, d.branch, d.staff, d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
-      d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
-      d.paymentType, d.paymentPartAmount, d.notes, withCode_(d.text, code), d.id, '', BILLS[0]]);
-    // Đảm bảo ô trạng thái của dòng mới luôn có danh sách chọn (kể cả khi vượt dòng 1000).
-    sh.getRange(sh.getLastRow(), 1).setDataValidation(
+    const dup = findRow_(sh, c, d.id);
+    if (dup !== -1) return json({ ok: true, duplicate: true, code: sh.getRange(dup, c.code).getDisplayValue() });
+    const code = nextCode_(sh, c, d.branch);
+    const vals = {
+      status: STATUSES[0], code: code, bill: BILLS[0], createdAt: d.createdAt, branch: d.branch, staff: d.staff,
+      productInfo: d.productInfo, destination: d.destination, phone: "'" + (d.phone || ''), address: d.address,
+      hiddenMessage: d.hiddenMessage, card: d.card, shipType: d.shipType, amount: d.amount, shipFee: d.shipFee, total: d.total,
+      paymentType: d.paymentType, paymentPartAmount: d.paymentPartAmount, notes: d.notes, text: withCode_(d.text, code),
+      id: d.id, shippedAt: ''
+    };
+    const row = new Array(c.width).fill('');
+    Object.keys(vals).forEach(function (k) { row[c[k] - 1] = vals[k] == null ? '' : vals[k]; });
+    sh.appendRow(row);
+    const r = sh.getLastRow();
+    // Đảm bảo ô trạng thái / bill của dòng mới luôn có danh sách chọn.
+    sh.getRange(r, c.status).setDataValidation(
       SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build());
-    sh.getRange(sh.getLastRow(), COL_BILL).setDataValidation(
+    sh.getRange(r, c.bill).setDataValidation(
       SpreadsheetApp.newDataValidation().requireValueInList(BILLS, true).setAllowInvalid(false).build());
     return json({ ok: true, code: code });
   } catch (err) {
@@ -110,75 +146,75 @@ function doGet(e) {
     if (!sh) return;
     const last = sh.getLastRow();
     if (last < 2) return;
+    const c = cols_(sh);
     const start = Math.max(2, last - STATUS_LOOKBACK + 1);
-    const range = sh.getRange(start, 1, last - start + 1, HEADERS.length);
+    const range = sh.getRange(start, 1, last - start + 1, c.width);
     const raw = range.getValues();
     range.getDisplayValues().forEach(function (r, i) {
-      const v = raw[i];
-      const id = r[COL_ID - 1] || r[COL_CODE - 1];
+      const v = raw[i], g = function (k) { return r[c[k] - 1]; }, gv = function (k) { return v[c[k] - 1]; };
+      const id = g('id') || g('code');
       if (!id) return;
-      statuses[id] = r[0];
-      const shipped = v[COL_SHIP - 1] instanceof Date ? fmtTime_(v[COL_SHIP - 1]) : '';
-      if (r[0] === STATUSES[2] && shipped.slice(-10) !== today) return; // đã ship từ hôm trước → không trả về
-      orders.push({ status: r[0], id: id, shippedAt: shipped, bill: r[COL_BILL - 1] || BILLS[0], code: r[COL_CODE - 1], createdAt: r[2], branch: r[3] || b,
-        text: r[COL_TEXT - 1] || [r[5], r[6], r[7], r[8]].filter(String).join('\n'),
+      const status = g('status');
+      statuses[id] = status;
+      const shipped = gv('shippedAt') instanceof Date ? fmtTime_(gv('shippedAt')) : '';
+      if (status === STATUSES[2] && shipped.slice(-10) !== today) return; // đã ship từ hôm trước → không trả về
+      orders.push({ status: status, id: id, shippedAt: shipped, bill: g('bill') || BILLS[0], code: g('code'),
+        createdAt: g('createdAt'), branch: g('branch') || b,
+        text: g('text') || [g('productInfo'), g('destination'), g('phone'), g('address')].filter(String).join('\n'),
         // các trường để app điền sẵn khi bấm "Sửa"
-        f: { productInfo: r[5], destination: r[6], phone: r[7], address: r[8], hiddenMessage: r[9], card: r[10],
-             shipType: r[11], amount: v[12], shipFee: v[13], paymentType: r[15], paymentPartAmount: v[16], notes: r[17] } });
+        f: { productInfo: g('productInfo'), destination: g('destination'), phone: g('phone'), address: g('address'),
+             hiddenMessage: g('hiddenMessage'), card: g('card'), shipType: g('shipType'), amount: gv('amount'),
+             shipFee: gv('shipFee'), paymentType: g('paymentType'), paymentPartAmount: gv('paymentPartAmount'), notes: g('notes') } });
     });
   });
   return action === 'list' ? json({ ok: true, orders: orders }) : json({ ok: true, statuses: statuses });
 }
 
-// Đổi trạng thái 1 đơn theo mã đơn (cột B) → ghi vào cột A.
+// Đổi trạng thái 1 đơn → ghi vào cột Trạng thái (và Thời gian ship).
 function setStatus_(d) {
   if (STATUSES.indexOf(d.status) === -1) return json({ ok: false, error: 'Trạng thái không hợp lệ: ' + d.status });
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const names = d.branch && SHEET_BY_BRANCH[d.branch] ? [SHEET_BY_BRANCH[d.branch]]
-    : Object.keys(SHEET_BY_BRANCH).map(function (b) { return SHEET_BY_BRANCH[b]; });
-  for (let i = 0; i < names.length; i++) {
-    const sh = ss.getSheetByName(names[i]);
+  const branches = d.branch && SHEET_BY_BRANCH[d.branch] ? [d.branch] : Object.keys(SHEET_BY_BRANCH);
+  for (let i = 0; i < branches.length; i++) {
+    const sh = branchSheet_(branches[i]);
     if (!sh) continue;
-    const row = findRow_(sh, d.id);
+    const c = cols_(sh), row = findRow_(sh, c, d.id);
     if (row !== -1) {
-      sh.getRange(row, 1).setValue(d.status);
-      if (sh.getRange(1, COL_SHIP).getValue() !== HEADERS[COL_SHIP - 1]) sh.getRange(1, COL_SHIP).setValue(HEADERS[COL_SHIP - 1]);
-      return json({ ok: true, shippedAt: markShip_(sh, row, d.status) });
+      sh.getRange(row, c.status).setValue(d.status);
+      return json({ ok: true, shippedAt: markShip_(sh, c, row, d.status) });
     }
   }
   return json({ ok: false, error: 'Không tìm thấy đơn ' + d.id });
 }
 
-// Sửa đơn: ghi đè các cột F → S (Sản phẩm … Nội dung copy) của đúng dòng, giữ nguyên trạng thái, số đơn, thời gian.
+// Sửa đơn: ghi đè nội dung đơn của đúng dòng, giữ nguyên trạng thái, mã đơn, bill, thời gian.
 function updateOrder_(d) {
-  const name = SHEET_BY_BRANCH[d.branch];
-  const sh = name && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-  const row = sh ? findRow_(sh, d.id) : -1;
+  const sh = branchSheet_(d.branch);
+  const c = sh ? cols_(sh) : null, row = sh ? findRow_(sh, c, d.id) : -1;
   if (row === -1) return json({ ok: false, error: 'Không tìm thấy đơn để sửa' });
-  const code = sh.getRange(row, COL_CODE).getDisplayValue();
-  sh.getRange(row, 6, 1, COL_TEXT - 5).setValues([[d.productInfo, d.destination, "'" + (d.phone || ''), d.address,
-    d.hiddenMessage, d.card, d.shipType, d.amount, d.shipFee, d.total,
-    d.paymentType, d.paymentPartAmount, d.notes, withCode_(d.text, code)]]);
+  const code = sh.getRange(row, c.code).getDisplayValue();
+  const vals = {
+    productInfo: d.productInfo, destination: d.destination, phone: "'" + (d.phone || ''), address: d.address,
+    hiddenMessage: d.hiddenMessage, card: d.card, shipType: d.shipType, amount: d.amount, shipFee: d.shipFee, total: d.total,
+    paymentType: d.paymentType, paymentPartAmount: d.paymentPartAmount, notes: d.notes, text: withCode_(d.text, code)
+  };
+  Object.keys(vals).forEach(function (k) { sh.getRange(row, c[k]).setValue(vals[k] == null ? '' : vals[k]); });
   return json({ ok: true, code: code });
 }
 
-// Đổi Chưa bill / Đã bill (cột V).
+// Đổi Chưa bill / Đã bill.
 function setBill_(d) {
   if (BILLS.indexOf(d.bill) === -1) return json({ ok: false, error: 'Giá trị bill không hợp lệ: ' + d.bill });
-  const name = SHEET_BY_BRANCH[d.branch];
-  const sh = name && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-  const row = sh ? findRow_(sh, d.id) : -1;
+  const sh = branchSheet_(d.branch);
+  const c = sh ? cols_(sh) : null, row = sh ? findRow_(sh, c, d.id) : -1;
   if (row === -1) return json({ ok: false, error: 'Không tìm thấy đơn ' + d.id });
-  if (sh.getRange(1, COL_BILL).getValue() !== HEADERS[COL_BILL - 1]) sh.getRange(1, COL_BILL).setValue(HEADERS[COL_BILL - 1]);
-  sh.getRange(row, COL_BILL).setValue(d.bill);
+  sh.getRange(row, c.bill).setValue(d.bill);
   return json({ ok: true, bill: d.bill });
 }
 
 // Xoá đơn: xoá hẳn dòng của đơn trên tab chi nhánh.
 function deleteOrder_(d) {
-  const name = SHEET_BY_BRANCH[d.branch];
-  const sh = name && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-  const row = sh ? findRow_(sh, d.id) : -1;
+  const sh = branchSheet_(d.branch);
+  const row = sh ? findRow_(sh, cols_(sh), d.id) : -1;
   if (row === -1) return json({ ok: false, error: 'Không tìm thấy đơn để xoá' });
   sh.deleteRow(row);
   return json({ ok: true, deleted: true });
