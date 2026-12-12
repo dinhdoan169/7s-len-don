@@ -404,8 +404,9 @@ function updateTotal() {
 }
 
 /* ================= PHONE EXTRACTION ================= */
-// Finds a VN phone (+84 / 84 / 0…) of 9–12 digits (separators allowed) inside text.
-const PHONE_RE = /(?:\+?84|0)(?:[\s.\-]?\d){8,11}(?!\d)/;
+// Tìm SĐT Việt Nam: đúng 10 số (0xxxxxxxxx, hoặc +84/84 + 9 số), cho phép dấu cách/chấm/gạch giữa các số.
+// Chỉ lấy đúng 10 số — số đứng ngay sau (vd số nhà "16 Lê Văn Miến") vẫn giữ lại trong địa chỉ.
+const PHONE_RE = /(?:\+?84|0)(?:[ .\-]?\d){9}/;
 function normalizePhone(raw) {
   let d = raw.replace(/\D/g, '');
   if (d.startsWith('84')) d = '0' + d.slice(2);
@@ -417,11 +418,11 @@ function extractPhone(text) {
     const before = text[m.index - 1];
     if (before && /\d/.test(before)) continue;           // part of a longer number
     const phone = normalizePhone(m[0]);
-    if (phone.length < 9 || phone.length > 12) continue;
+    if (phone.length !== 10) continue;
     let rest = text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length);
     rest = rest
       .replace(/(?:sđt|sdt|đt|dt|phone|tel|số điện thoại)\s*[:.]?\s*(?=[\s,;|\-–/]|$)/gi, ' ')
-      .replace(/\s*([,;|/\-–])\s*(?:[,;|/\-–]\s*)+/g, '$1 ')
+      .replace(/\s*([,;|/\-–])\s*(?:[,;|/\-–]\s*)+/g, ' $1 ')
       .replace(/^[\s,;|/\-–:.]+|[\s,;|/\-–:]+$/g, '')
       .replace(/[ \t]{2,}/g, ' ')
       .replace(/\n\s*\n/g, '\n')
