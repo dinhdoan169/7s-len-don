@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Quản lý 7senses</title>
 <meta name="theme-color" content="#ae252d">
@@ -90,7 +91,6 @@ td .code{font-weight:800;color:var(--pink)}
   <img src="icons/logo-white.png" alt="7senses" class="logo"><h1>Quản lý</h1>
   <span class="sp"></span>
   <button id="refreshBtn" title="Tải lại từ Google Sheet">↻<span class="wide"> Làm mới</span></button>
-  <a href="./index.html">Lên đơn</a>
 </header>
 <main>
   <div class="dayline"><b id="dayTitle">Báo cáo hôm nay</b><span id="updated">Đang tải…</span></div>
@@ -142,8 +142,8 @@ async function refresh(showToast) {
   } catch (e) { if (showToast || !loadRemote()) toast('Không tải được dữ liệu: ' + e.message, true); }
   finally { loading = false; $('#refreshBtn').classList.remove('spin'); }
 }
-// Doanh thu 1 đơn = tiền hàng + phí ship (đơn Shopee phí ship = 0).
-const revenue = o => num(o.f && o.f.amount) + num(o.f && o.f.shipFee);
+// Doanh thu 1 đơn = tiền hàng (không cộng phí ship).
+const revenue = o => num(o.f && o.f.amount);
 function stats(list, backlog) {
   const s = { n: list.length, rev: 0, wait: [0, 0], ship: [0, 0], bill: [0, 0], nobill: [0, 0], backlog: backlog.length, backlogRev: 0 };
   list.forEach(o => {
@@ -196,7 +196,7 @@ function render() {
   $('#updated').textContent = 'Cập nhật ' + new Date(r.fetchedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   const rows = by(tf)[0].sort((a, b) => hhmmss(b.createdAt) - hhmmss(a.createdAt));
   $('#table').innerHTML = !rows.length ? '<div class="empty">Hôm nay chưa có đơn nào</div>' : `<div class="tblwrap"><table>
-    <thead><tr><th>Mã đơn</th><th>Giờ tạo</th><th>Thanh toán</th><th class="num">Doanh thu</th><th>Trạng thái</th><th>Bill</th></tr></thead>
+    <thead><tr><th>Mã đơn</th><th>Giờ tạo</th><th>Thanh toán</th><th class="num">Tiền hàng</th><th>Trạng thái</th><th>Bill</th></tr></thead>
     <tbody>${rows.map(o => `<tr>
       <td><span class="code">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span></td>
       <td>${esc(hhmm(o.createdAt))}</td>
