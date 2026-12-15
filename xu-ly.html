@@ -79,7 +79,18 @@ header button.spin{opacity:.6}
 .mv .t2{border-color:var(--c2line);background:var(--c2bg);color:var(--green)}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:rgba(48,50,51,.95);color:#fff;padding:9px 14px;border-radius:var(--radius);font-size:13px;z-index:99;max-width:90%;text-align:center}
 .toast.bad{background:var(--red)}
-@media (max-width:420px){.wide{display:none}}
+@media (max-width:420px){.wide{display:none}header h1{display:none}header{gap:8px}header a,header button{padding:5px 10px}}
+/* màn chọn chi nhánh */
+.pick{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,var(--pink),var(--pink2))}
+.pbox{width:100%;max-width:360px;text-align:center;color:#fff}
+.plogo{height:36px;margin-bottom:14px}
+.pbox h2{margin:0 0 4px;font-size:20px}
+.pbox p{margin:0 0 18px;font-size:13px;opacity:.85}
+.pbox button{display:block;width:100%;margin-top:10px;border:0;border-radius:var(--rcard);background:#fff;color:var(--text);padding:14px 16px;text-align:left;font-size:17px;font-weight:700}
+.pbox button small{display:block;font-size:12px;font-weight:400;color:var(--sub);margin-top:2px}
+.pbox button.last{box-shadow:0 0 0 3px rgba(255,255,255,.55)}
+.pbox button:active{opacity:.85}
+body.picking .app{visibility:hidden}
 /* máy tính bảng / máy tính: 3 cột cạnh nhau, kéo thả thẻ giữa các cột */
 @media (min-width:760px){
   html,body{font-size:14px}
@@ -98,15 +109,13 @@ header button.spin{opacity:.6}
   <header>
     <img src="icons/logo-white.png" alt="7senses" class="logo"><h1>Xử lý đơn</h1>
     <span class="sp"></span>
+    <button id="branchBtn" title="Đổi chi nhánh">📍 <span id="branchName"></span> ▾</button>
     <button id="refreshBtn" title="Tải lại từ Google Sheet">↻<span class="wide"> Làm mới</span></button>
     <a href="./index.html">Lên đơn</a>
   </header>
   <div class="bar">
     <input id="search" type="text" placeholder="Tìm mã đơn, SĐT, sản phẩm…">
     <div class="filters">
-      <button class="chip on" data-filter="ALL">Tất cả</button>
-      <button class="chip" data-filter="HN">HN</button>
-      <button class="chip" data-filter="SG">SG</button>
       <button class="chip" id="foldAll">Thu gọn</button>
     </div>
     <span class="updated" id="updated"></span>
@@ -114,10 +123,20 @@ header button.spin{opacity:.6}
   <nav class="ctabs" id="ctabs"></nav>
   <main class="board" id="board"></main>
 </div>
+<div class="pick" id="pick">
+  <div class="pbox">
+    <img src="icons/logo-white.png" alt="7senses" class="plogo">
+    <h2>Chọn chi nhánh</h2>
+    <p>Chọn chi nhánh để xem và xử lý đơn</p>
+    <button data-branch="ALL">🇻🇳 Toàn Quốc<small>Đơn của cả Hà Nội và Sài Gòn</small></button>
+    <button data-branch="HN">🔴 Hà Nội<small>Chỉ đơn HN</small></button>
+    <button data-branch="SG">🟢 Sài Gòn<small>Chỉ đơn SG</small></button>
+  </div>
+</div>
 
 <script>
 /* ================= CẤU HÌNH (dùng chung với app Lên đơn) ================= */
-const LS_CFG = '7s_config', LS_REMOTE = '7s_remote', LS_FOLD = '7s_board_fold';
+const LS_CFG = '7s_config', LS_BRANCH = '7s_board_branch', LS_REMOTE = '7s_remote', LS_FOLD = '7s_board_fold';
 const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbzr25t4SitU3tgMcS5DWxn1n47D63cNrozyCMrU4F3UjzqMtDccMzzEyXDTiqzRKPyGVg/exec';
 const DEAD_URLS = ['https://script.google.com/macros/s/AKfycbwX3bBBOABtipXp1_dRFDLk56Vbq7Wqb7tSsLzH3ROix4r0_OF6rVeDTuFAbIlRl4B0yA/exec'];
 const apiUrl = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch {}
@@ -285,8 +304,8 @@ function showCol(k, smooth) {
 
 document.addEventListener('click', e => {
   const t = e.target;
-  const f = t.closest('[data-filter]');
-  if (f) { filter = f.dataset.filter; $$('[data-filter]').forEach(b => b.classList.toggle('on', b === f)); return render(); }
+  const br = t.closest('[data-branch]'); if (br) return chooseBranch(br.dataset.branch);
+  if (t.closest('#branchBtn')) return openPicker();
   if (t.closest('#foldAll')) { foldAll = !foldAll; folded.clear(); localStorage.setItem(LS_FOLD, foldAll ? '1' : '0'); return render(); }
   const c = t.closest('[data-col]'); if (c) return showCol(+c.dataset.col, true);
   const card = t.closest('.order'); if (!card) return;
@@ -317,8 +336,24 @@ document.addEventListener('drop', e => { const col = e.target.closest?.('.col');
 $('#search').addEventListener('input', render);
 $('#refreshBtn').onclick = () => refresh(true);
 
+/* ================= CHI NHÁNH ================= */
+const BRANCH_NAME = { ALL: 'Toàn Quốc', HN: 'Hà Nội', SG: 'Sài Gòn' };
+// Mỗi lần mở trang đều phải chọn chi nhánh; lựa chọn lần trước được viền sáng để bấm nhanh.
+function openPicker() {
+  const last = localStorage.getItem(LS_BRANCH);
+  $$('[data-branch]').forEach(b => b.classList.toggle('last', b.dataset.branch === last));
+  $('#pick').classList.remove('hide'); document.body.classList.add('picking');
+}
+function chooseBranch(k) {
+  filter = k; localStorage.setItem(LS_BRANCH, k);
+  $('#branchName').textContent = BRANCH_NAME[k];
+  document.title = 'Xử lý đơn ' + BRANCH_NAME[k] + ' – 7senses';
+  $('#pick').classList.add('hide'); document.body.classList.remove('picking');
+  render(); showCol(0);
+}
+
 /* ================= KHỞI ĐỘNG ================= */
-render(); refresh();
+openPicker(); render(); refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 30000);   // tự cập nhật mỗi 30 giây
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
