@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Quản lý 7senses</title>
+<meta name="theme-color" content="#ae252d">
+<link rel="manifest" href="manifest-quanly.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Quản lý 7S">
+<style>
+/* Báo cáo trong ngày cho quản lý: Toàn quốc / Hà Nội / Sài Gòn. Cùng phong cách với app Lên đơn. */
+:root{
+  --pink:#ae252d;--pink2:#c8343b;--pink-bg:#fbeeee;
+  --bg:#f4f4f6;--text:#303233;--sub:#7a7c80;--sep:#ececef;--line:#dedfe3;
+  --blue:#1f6fe5;--red:#e0373d;--green:#1aa260;--orange:#e88a00;--radius:8px;--rcard:12px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.hide{display:none!important}
+header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;color:#fff;background:linear-gradient(90deg,var(--pink),var(--pink2));position:sticky;top:0;z-index:5}
+header .logo{height:24px;display:block}
+header h1{margin:0;font-size:16px;font-weight:600;padding-left:10px;border-left:1px solid rgba(255,255,255,.45);line-height:18px;white-space:nowrap}
+header .sp{flex:1}
+header a,header button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:16px;padding:5px 11px;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+header button.spin{opacity:.6}
+main{max-width:1200px;margin:0 auto;padding:12px 12px calc(env(safe-area-inset-bottom) + 20px)}
+.dayline{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:2px 2px 10px}
+.dayline b{font-size:17px}
+.dayline span{font-size:12px;color:var(--sub)}
+.grid{display:grid;gap:10px}
+.card{background:#fff;border-radius:var(--rcard);padding:12px 14px}
+.chead{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin-bottom:8px}
+.tag{font-weight:700;font-size:11px;padding:2px 7px;border-radius:4px;color:#fff}
+.tag.ALL{background:#303233}.tag.HN{background:var(--pink)}.tag.SG{background:var(--green)}
+.kpis{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--sep)}
+.kpi small{display:block;font-size:12px;color:var(--sub)}
+.kpi b{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi.rev b{color:var(--pink)}
+.split{padding-top:10px}
+.split+.split{border-top:1px solid var(--sep);margin-top:10px}
+.slbl{font-size:12px;color:var(--sub);margin-bottom:5px}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--sep);margin-bottom:7px}
+.bar i{display:block;height:100%}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.leg{font-size:13px;display:flex;flex-direction:column}
+.leg span{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:12px}
+.leg span::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
+.leg b{font-size:16px;font-variant-numeric:tabular-nums}
+.leg em{font-style:normal;color:var(--sub);font-size:12px}
+.note{font-size:12px;color:var(--sub);margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+.note b{color:var(--orange)}
+.c-wait{--c:var(--orange)}.c-ship{--c:var(--green)}.c-bill{--c:var(--blue)}.c-nobill{--c:var(--red)}
+.sec{font-size:15px;font-weight:700;margin:18px 2px 8px;display:flex;align-items:center;gap:8px}
+.filters{display:flex;gap:6px;margin-left:auto}
+.chip{border:1px solid var(--line);background:#fff;border-radius:16px;padding:4px 11px;font-size:12px;font-weight:600}
+.chip.on{border-color:var(--pink);background:var(--pink-bg);color:var(--pink)}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:var(--rcard);overflow:hidden;font-size:13px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--sep);white-space:nowrap}
+th{font-size:12px;color:var(--sub);font-weight:600;background:#fafafb}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td .code{font-weight:800;color:var(--pink)}
+.st{font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px}
+.st.s0{background:#fff7e6;color:#b36b00}.st.s1{background:#edf4ff;color:var(--blue)}.st.s2{background:#eafaf2;color:var(--green)}
+.bl{font-size:11px;font-weight:700}.bl.y{color:var(--green)}.bl.n{color:var(--red)}
+.tblwrap{overflow-x:auto;border-radius:var(--rcard)}
+.empty{text-align:center;color:var(--sub);padding:24px;background:#fff;border-radius:var(--rcard);font-size:13px}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:rgba(48,50,51,.95);color:#fff;padding:9px 14px;border-radius:var(--radius);font-size:13px;z-index:99;max-width:90%;text-align:center}
+.toast.bad{background:var(--red)}
+@media (max-width:420px){th:nth-child(3),td:nth-child(3){display:none}th,td{padding:8px 7px}.wide{display:none}header h1{display:none}header{gap:8px}}
+@media (min-width:820px){
+  html,body{font-size:14px}
+  main{padding:16px 20px 24px}
+  .grid{grid-template-columns:1.15fr 1fr 1fr}
+  .card.ALL{box-shadow:inset 0 3px 0 #303233}
+  .card.HN{box-shadow:inset 0 3px 0 var(--pink)}
+  .card.SG{box-shadow:inset 0 3px 0 var(--green)}
+  .chip:hover{border-color:var(--pink)}
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="icons/logo-white.png" alt="7senses" class="logo"><h1>Quản lý</h1>
+  <span class="sp"></span>
+  <button id="refreshBtn" title="Tải lại từ Google Sheet">↻<span class="wide"> Làm mới</span></button>
+  <a href="./index.html">Lên đơn</a>
+</header>
+<main>
+  <div class="dayline"><b id="dayTitle">Báo cáo hôm nay</b><span id="updated">Đang tải…</span></div>
+  <div class="grid" id="cards"></div>
+  <div class="sec">Đơn trong ngày <span class="filters">
+    <button class="chip on" data-f="ALL">Tất cả</button><button class="chip" data-f="HN">HN</button><button class="chip" data-f="SG">SG</button></span></div>
+  <div id="table"></div>
+</main>
+
+<script>
+/* ================= CẤU HÌNH (dùng chung với app Lên đơn) ================= */
+const LS_CFG = '7s_config', LS_REMOTE = '7s_remote';
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbzr25t4SitU3tgMcS5DWxn1n47D63cNrozyCMrU4F3UjzqMtDccMzzEyXDTiqzRKPyGVg/exec';
+const DEAD_URLS = ['https://script.google.com/macros/s/AKfycbwX3bBBOABtipXp1_dRFDLk56Vbq7Wqb7tSsLzH3ROix4r0_OF6rVeDTuFAbIlRl4B0yA/exec'];
+const apiUrl = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch {}
+  return c.url && !DEAD_URLS.includes(c.url) ? c.url : DEFAULT_URL; };
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const SHIPPED = 'Đã ship', BILLED = 'Đã bill', STATUSES = ['Đơn mới', 'Đã bọc', SHIPPED];
+let tf = 'ALL';
+
+/* ================= TIỆN ÍCH ================= */
+function toast(msg, bad) {
+  $$('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+const num = v => { const x = parseFloat(String(v ?? '').replace(/'/g, '').replace(',', '.')); return isFinite(x) ? x : 0; };
+const fmtK = n => (Math.round(n * 100) / 100).toLocaleString('vi-VN') + 'k';
+function nowVi() { return new Date(Date.now() + 7 * 3600e3); }
+function todayVi() { const d = nowVi(), p = n => String(n).padStart(2, '0'); return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`; }
+// "09:10:00 15/12/2026" có thể thiếu số 0 đầu ("9:10:00 5/12/2026") → so ngày theo số.
+function dayOf(str) { const m = String(str || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}/${m[3]}` : ''; }
+const hhmm = s => (String(s || '').match(/\d{1,2}:\d{2}/) || [''])[0];
+const isCode = c => /^(Đơn \d+|(HN|SG)\d+)$/.test(c || '');
+
+/* ================= DỮ LIỆU ================= */
+const loadRemote = () => { try { return JSON.parse(localStorage.getItem(LS_REMOTE)); } catch { return null; } };
+let loading = false;
+async function refresh(showToast) {
+  if (loading) return; loading = true; $('#refreshBtn').classList.add('spin');
+  try {
+    const startedAt = Date.now(), u = apiUrl();
+    const j = await (await fetch(u + (u.includes('?') ? '&' : '?') + 'action=list')).json();
+    if (!j.orders) throw new Error(j.error || 'Apps Script chưa hỗ trợ đọc danh sách');
+    localStorage.setItem(LS_REMOTE, JSON.stringify({ fetchedAt: startedAt, orders: j.orders }));
+    render();
+    if (showToast) toast('Đã cập nhật từ Google Sheet');
+  } catch (e) { if (showToast || !loadRemote()) toast('Không tải được dữ liệu: ' + e.message, true); }
+  finally { loading = false; $('#refreshBtn').classList.remove('spin'); }
+}
+// Doanh thu 1 đơn = tiền hàng + phí ship (đơn Shopee phí ship = 0).
+const revenue = o => num(o.f && o.f.amount) + num(o.f && o.f.shipFee);
+function stats(list, backlog) {
+  const s = { n: list.length, rev: 0, wait: [0, 0], ship: [0, 0], bill: [0, 0], nobill: [0, 0], backlog: backlog.length, backlogRev: 0 };
+  list.forEach(o => {
+    const r = revenue(o); s.rev += r;
+    const k = o.status === SHIPPED ? 'ship' : 'wait'; s[k][0]++; s[k][1] += r;
+    const b = o.bill === BILLED ? 'bill' : 'nobill'; s[b][0]++; s[b][1] += r;
+  });
+  backlog.forEach(o => s.backlogRev += revenue(o));
+  return s;
+}
+
+/* ================= HIỂN THỊ ================= */
+const pct = (a, t) => t ? (a / t * 100).toFixed(1) + '%' : '0';
+function cardHtml(key, title, s) {
+  return `<section class="card ${key}">
+    <div class="chead"><span class="tag ${key}">${key === 'ALL' ? 'TQ' : key}</span>${title}</div>
+    <div class="kpis">
+      <div class="kpi rev"><small>Doanh thu hôm nay</small><b>${fmtK(s.rev)}</b></div>
+      <div class="kpi"><small>Số đơn</small><b>${s.n}</b></div>
+    </div>
+    <div class="split">
+      <div class="slbl">Giao hàng</div>
+      <div class="bar"><i style="width:${pct(s.wait[0], s.n)};background:var(--orange)"></i><i style="width:${pct(s.ship[0], s.n)};background:var(--green)"></i></div>
+      <div class="legend">
+        <div class="leg c-wait"><span>Chưa ship</span><b>${s.wait[0]} đơn</b><em>${fmtK(s.wait[1])}</em></div>
+        <div class="leg c-ship"><span>Đã ship</span><b>${s.ship[0]} đơn</b><em>${fmtK(s.ship[1])}</em></div>
+      </div>
+    </div>
+    <div class="split">
+      <div class="slbl">Doanh thu theo bill</div>
+      <div class="bar"><i style="width:${pct(s.bill[1], s.rev)};background:var(--blue)"></i><i style="width:${pct(s.nobill[1], s.rev)};background:var(--red)"></i></div>
+      <div class="legend">
+        <div class="leg c-bill"><span>Đã bill</span><b>${fmtK(s.bill[1])}</b><em>${s.bill[0]} đơn</em></div>
+        <div class="leg c-nobill"><span>Chưa bill</span><b>${fmtK(s.nobill[1])}</b><em>${s.nobill[0]} đơn</em></div>
+      </div>
+    </div>
+    ${s.backlog ? `<div class="note">Ngoài ra còn <b>${s.backlog} đơn từ hôm trước chưa ship</b> (${fmtK(s.backlogRev)}) – không tính vào số liệu hôm nay.</div>` : ''}
+  </section>`;
+}
+function render() {
+  const r = loadRemote(), today = todayVi();
+  $('#dayTitle').textContent = 'Báo cáo hôm nay ' + today;
+  if (!r) return;
+  // Đơn trong ngày = đơn tạo hôm nay (theo cột Thời gian). Danh sách từ Sheet gồm mọi đơn chưa ship + đơn ship hôm nay,
+  // nên đủ toàn bộ đơn tạo hôm nay.
+  const todays = r.orders.filter(o => dayOf(o.createdAt) === today);
+  const backlog = r.orders.filter(o => dayOf(o.createdAt) !== today && o.status !== SHIPPED);
+  const by = b => [todays.filter(o => b === 'ALL' || o.branch === b), backlog.filter(o => b === 'ALL' || o.branch === b)];
+  $('#cards').innerHTML = [['ALL', 'Toàn quốc'], ['HN', 'Hà Nội'], ['SG', 'Sài Gòn']].map(([k, t]) => cardHtml(k, t, stats(...by(k)))).join('');
+  $('#updated').textContent = 'Cập nhật ' + new Date(r.fetchedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const rows = by(tf)[0].sort((a, b) => hhmmss(b.createdAt) - hhmmss(a.createdAt));
+  $('#table').innerHTML = !rows.length ? '<div class="empty">Hôm nay chưa có đơn nào</div>' : `<div class="tblwrap"><table>
+    <thead><tr><th>Mã đơn</th><th>Giờ tạo</th><th>Thanh toán</th><th class="num">Doanh thu</th><th>Trạng thái</th><th>Bill</th></tr></thead>
+    <tbody>${rows.map(o => `<tr>
+      <td><span class="code">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span></td>
+      <td>${esc(hhmm(o.createdAt))}</td>
+      <td>${esc(o.f && o.f.paymentType || '')}</td>
+      <td class="num">${fmtK(revenue(o))}</td>
+      <td><span class="st s${Math.max(0, STATUSES.indexOf(o.status || STATUSES[0]))}">${esc(o.status || STATUSES[0])}</span>${o.status === SHIPPED && o.shippedAt ? ` <small style="color:var(--sub)">${esc(hhmm(o.shippedAt))}</small>` : ''}</td>
+      <td><span class="bl ${o.bill === BILLED ? 'y' : 'n'}">${esc(o.bill || '')}</span></td></tr>`).join('')}</tbody></table></div>`;
+}
+function hhmmss(s) { const m = String(s || '').match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/); return m ? m[1] * 3600 + m[2] * 60 + (+m[3] || 0) : 0; }
+
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-f]');
+  if (f) { tf = f.dataset.f; $$('[data-f]').forEach(b => b.classList.toggle('on', b === f)); render(); }
+});
+$('#refreshBtn').onclick = () => refresh(true);
+
+/* ================= KHỞI ĐỘNG ================= */
+render(); refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 60000);   // tự cập nhật mỗi phút
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
