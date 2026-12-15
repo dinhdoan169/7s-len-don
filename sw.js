@@ -1,4 +1,4 @@
-const CACHE = '7senses-v34';
+const CACHE = '7senses-v35';
 const ASSETS = ['./', './index.html', './manifest.json', './xu-ly.html', './manifest-xuly.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/logo-white.png'];
 // Cài đặt không bị hỏng nếu 1 file lỗi (cache từng file riêng).
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => {}))))); self.skipWaiting(); });

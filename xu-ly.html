@@ -86,7 +86,7 @@ header button.spin{opacity:.6}
 .stamp b{display:block;font-size:16px;letter-spacing:.5px}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:rgba(48,50,51,.95);color:#fff;padding:9px 14px;border-radius:var(--radius);font-size:13px;z-index:99;max-width:90%;text-align:center}
 .toast.bad{background:var(--red)}
-@media (max-width:420px){.wide{display:none}header h1{display:none}header{gap:8px}header a,header button{padding:5px 10px}}
+@media (max-width:420px){.wide{display:none}header{gap:8px}header a,header button{padding:5px 10px}}
 /* màn chọn chi nhánh */
 .pick{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,var(--pink),var(--pink2))}
 .pbox{width:100%;max-width:360px;text-align:center;color:#fff}
@@ -116,13 +116,15 @@ body.picking .app{visibility:hidden}
   <header>
     <img src="icons/logo-white.png" alt="7senses" class="logo"><h1>Xử lý đơn</h1>
     <span class="sp"></span>
-    <button id="branchBtn" title="Đổi chi nhánh">📍 <span id="branchName"></span> ▾</button>
     <button id="refreshBtn" title="Tải lại từ Google Sheet">↻<span class="wide"> Làm mới</span></button>
     <a href="./index.html">Lên đơn</a>
   </header>
   <div class="bar">
     <input id="search" type="text" placeholder="Tìm mã đơn, SĐT, sản phẩm…">
     <div class="filters">
+      <button class="chip" data-branch="ALL">Toàn Quốc</button>
+      <button class="chip" data-branch="HN">Hà Nội</button>
+      <button class="chip" data-branch="SG">Sài Gòn</button>
       <button class="chip" id="foldAll">Thu gọn</button>
     </div>
     <span class="updated" id="updated"></span>
@@ -328,7 +330,6 @@ function showCol(k, smooth) {
 document.addEventListener('click', e => {
   const t = e.target;
   const br = t.closest('[data-branch]'); if (br) return chooseBranch(br.dataset.branch);
-  if (t.closest('#branchBtn')) return openPicker();
   if (t.closest('#foldAll')) { foldAll = !foldAll; folded.clear(); return render(); }
   const c = t.closest('[data-col]'); if (c) return showCol(+c.dataset.col, true);
   const card = t.closest('.order'); if (!card) return;
@@ -367,12 +368,12 @@ const BRANCH_NAME = { ALL: 'Toàn Quốc', HN: 'Hà Nội', SG: 'Sài Gòn' };
 // Mỗi lần mở trang đều phải chọn chi nhánh; lựa chọn lần trước được viền sáng để bấm nhanh.
 function openPicker() {
   const last = localStorage.getItem(LS_BRANCH);
-  $$('[data-branch]').forEach(b => b.classList.toggle('last', b.dataset.branch === last));
+  $$('.pbox [data-branch]').forEach(b => b.classList.toggle('last', b.dataset.branch === last));
   $('#pick').classList.remove('hide'); document.body.classList.add('picking');
 }
 function chooseBranch(k) {
   filter = k; localStorage.setItem(LS_BRANCH, k);
-  $('#branchName').textContent = BRANCH_NAME[k];
+  $$('.filters [data-branch]').forEach(b => b.classList.toggle('on', b.dataset.branch === k));
   document.title = 'Xử lý đơn ' + BRANCH_NAME[k] + ' – 7senses';
   $('#pick').classList.add('hide'); document.body.classList.remove('picking');
   render(); showCol(0);
