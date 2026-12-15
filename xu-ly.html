@@ -57,7 +57,9 @@ header button.spin{opacity:.6}
 .empty{text-align:center;color:var(--sub);font-size:13px;padding:26px 8px}
 /* thẻ đơn */
 .order{background:#fff;border-radius:10px;padding:9px 11px;margin-bottom:8px;box-shadow:0 1px 0 rgba(9,30,66,.15)}
-.order[draggable=true]{cursor:grab}
+.order .ohead{cursor:grab}
+.order .ohead::after{content:"⠿";margin-left:4px;color:#c4c5ca;font-size:14px}
+.otext,.omoney{user-select:text;-webkit-user-select:text;cursor:text}
 .order.dragging{opacity:.4}
 .order.busy{opacity:.55;pointer-events:none}
 .ohead{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-bottom:5px}
@@ -268,7 +270,7 @@ function cardHtml(o, k) {
   const mv = [];
   if (k > 0) mv.push(`<button class="t${k - 1}" data-move="${k - 1}" title="Chuyển về ${STATUSES[k - 1]}">← ${k === 1 ? 'Mới' : 'Bọc'}</button>`);
   if (k < 2) mv.push(`<button class="t${k + 1}" data-move="${k + 1}">${STATUSES[k + 1]} →</button>`);
-  return `<div class="order${isFolded(o.id) ? ' collapsed' : ''}${pending[o.id] ? ' busy' : ''}" data-id="${esc(o.id)}" draggable="true">
+  return `<div class="order${isFolded(o.id) ? ' collapsed' : ''}${pending[o.id] ? ' busy' : ''}" data-id="${esc(o.id)}">
     <div class="ohead"><span class="oid">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span><span>${esc(when)}</span>
       ${o.bill ? `<button class="bill${o.bill === BILL_DONE ? ' done' : ''}" data-bill title="Bấm để đổi">${esc(o.bill)}</button>` : ''}</div>
     <div class="obody">${codStamp(o.f, o.text)}<pre class="otext">${esc(o.text)}</pre></div>
@@ -349,7 +351,10 @@ $('#board').addEventListener('scroll', () => {
 let dragId = null;
 document.addEventListener('dragstart', e => { const card = e.target.closest?.('.order'); if (!card) return;
   dragId = card.dataset.id; card.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
-document.addEventListener('dragend', () => { dragId = null; $$('.dragging,.over').forEach(x => x.classList.remove('dragging', 'over')); });
+// Chỉ kéo được khi nắm phần đầu thẻ (mã đơn); phần nội dung để bôi đen copy.
+document.addEventListener('mousedown', e => { const card = e.target.closest?.('.order'); if (!card) return;
+  card.draggable = !!e.target.closest('.ohead') && !e.target.closest('button'); });
+document.addEventListener('dragend', () => { dragId = null; $$('.order[draggable=true]').forEach(x => x.draggable = false); $$('.dragging,.over').forEach(x => x.classList.remove('dragging', 'over')); });
 document.addEventListener('dragover', e => { const col = e.target.closest?.('.col'); if (!col || !dragId) return;
   e.preventDefault(); $$('.col.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); });
 document.addEventListener('drop', e => { const col = e.target.closest?.('.col'); if (!col || !dragId) return;
