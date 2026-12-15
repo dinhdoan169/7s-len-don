@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Xử lý đơn 7senses</title>
+<meta name="theme-color" content="#ae252d">
+<link rel="manifest" href="manifest-xuly.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Xử lý đơn 7S">
+<style>
+/* Bảng xử lý đơn kiểu Trello: 3 cột Đơn mới / Đã bọc / Đã ship, cùng phong cách với app Lên đơn. */
+:root{
+  --pink:#ae252d;--pink2:#c8343b;--pink-bg:#fbeeee;--pink-line:#eab3b6;
+  --bg:#f4f4f6;--text:#303233;--sub:#7a7c80;--sep:#ececef;--line:#dedfe3;
+  --blue:#1f6fe5;--red:#e0373d;--green:#1aa260;--orange:#e88a00;--radius:8px;--rcard:12px;
+  --c0:#b36b00;--c0bg:#fff7e6;--c0line:#f5c26b;--c1:#1f6fe5;--c1bg:#edf4ff;--c1line:#9cc0f5;--c2:#1aa260;--c2bg:#eafaf2;--c2line:#8fd8b3;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.hide{display:none!important}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;color:#fff;background:linear-gradient(90deg,var(--pink),var(--pink2));flex:none}
+header .logo{height:24px;display:block}
+header h1{margin:0;font-size:16px;font-weight:600;padding-left:10px;border-left:1px solid rgba(255,255,255,.45);line-height:18px;white-space:nowrap}
+header .sp{flex:1}
+header a,header button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:16px;padding:5px 11px;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+header button.spin{opacity:.6}
+.bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid var(--sep);flex:none;flex-wrap:wrap}
+.bar input{flex:1 1 160px;min-width:0;border:1px solid var(--line);border-radius:var(--radius);padding:7px 10px;font:inherit;font-size:14px;outline:none;-webkit-appearance:none}
+.bar input:focus{border-color:var(--pink)}
+.filters{display:flex;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 12px;font-size:13px;white-space:nowrap}
+.chip.on{border-color:var(--pink);background:var(--pink-bg);color:var(--pink);font-weight:600}
+.updated{font-size:11px;color:var(--sub);white-space:nowrap}
+/* tab cột (điện thoại) */
+.ctabs{display:flex;background:#fff;border-bottom:1px solid var(--sep);flex:none}
+.ctabs button{flex:1;border:0;border-bottom:2px solid transparent;background:none;padding:9px 2px 7px;font-size:13px;font-weight:600;color:var(--sub);display:flex;align-items:center;justify-content:center;gap:5px}
+.ctabs button.on.k0{color:var(--c0);border-color:var(--c0)}.ctabs button.on.k1{color:var(--c1);border-color:var(--c1)}.ctabs button.on.k2{color:var(--c2);border-color:var(--c2)}
+.n{border-radius:10px;font-size:11px;font-weight:700;min-width:18px;height:18px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;color:#fff}
+.k0 .n{background:var(--c0line)}.k1 .n{background:var(--c1)}.k2 .n{background:var(--c2)}
+/* bảng */
+.board{flex:1;min-height:0;display:flex;gap:10px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.board::-webkit-scrollbar{display:none}
+.col{flex:0 0 calc(100% - 4px);scroll-snap-align:center;display:flex;flex-direction:column;min-height:0;background:#ebecf0;border-radius:var(--rcard);overflow:hidden}
+.chead{display:flex;align-items:center;gap:6px;padding:9px 12px;font-size:14px;font-weight:700;flex:none;border-top:3px solid}
+.k0.chead{border-color:var(--c0line);color:var(--c0)}.k1.chead{border-color:var(--c1);color:var(--c1)}.k2.chead{border-color:var(--c2);color:var(--c2)}
+.chead small{margin-left:auto;font-weight:500;color:var(--sub);font-size:11px}
+.cbody{flex:1;min-height:0;overflow-y:auto;padding:0 8px 8px}
+.col.over{box-shadow:inset 0 0 0 2px var(--pink)}
+.empty{text-align:center;color:var(--sub);font-size:13px;padding:26px 8px}
+/* thẻ đơn */
+.order{background:#fff;border-radius:10px;padding:9px 11px;margin-bottom:8px;box-shadow:0 1px 0 rgba(9,30,66,.15)}
+.order[draggable=true]{cursor:grab}
+.order.dragging{opacity:.4}
+.order.busy{opacity:.55;pointer-events:none}
+.ohead{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-bottom:5px}
+.oid{font-size:15px;font-weight:800;color:var(--pink);white-space:nowrap}
+.tag{font-weight:700;font-size:11px;padding:2px 6px;border-radius:4px;color:#fff}
+.tag.HN{background:var(--pink)}.tag.SG{background:var(--green)}
+.bill{margin-left:auto;border:1px solid #f0b4b6;background:#fdf0f0;color:var(--red);border-radius:12px;padding:2px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.bill.done{border-color:var(--c2line);background:var(--c2bg);color:var(--green)}
+.otext{white-space:pre-wrap;font-size:13px;line-height:1.4;overflow:hidden;font-family:inherit;margin:0}
+.omoney{font-size:13px;line-height:1.4}
+.order.collapsed .otext{max-height:4.2em}
+.order.collapsed .omoney{display:none}
+.obtns{display:flex;align-items:center;gap:14px;margin-top:7px;padding-top:7px;border-top:1px solid var(--sep)}
+.obtns .lnk{border:0;background:none;padding:0;font-size:13px;font-weight:600;color:var(--pink)}
+.mv{display:flex;gap:6px;margin-left:auto}
+.mv button{border:1px solid;border-radius:var(--radius);padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.mv .t0{border-color:var(--c0line);background:var(--c0bg);color:var(--c0)}
+.mv .t1{border-color:var(--c1line);background:var(--c1bg);color:var(--c1)}
+.mv .t2{border-color:var(--c2line);background:var(--c2bg);color:var(--green)}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:rgba(48,50,51,.95);color:#fff;padding:9px 14px;border-radius:var(--radius);font-size:13px;z-index:99;max-width:90%;text-align:center}
+.toast.bad{background:var(--red)}
+@media (max-width:420px){.wide{display:none}}
+/* máy tính bảng / máy tính: 3 cột cạnh nhau, kéo thả thẻ giữa các cột */
+@media (min-width:760px){
+  html,body{font-size:14px}
+  .ctabs{display:none}
+  .board{scroll-snap-type:none;padding:12px 16px}
+  .col{flex:1 1 0;min-width:240px}
+  header{padding:10px 18px}
+  .bar{padding:8px 16px}
+  .chip:hover,.mv button:hover{filter:brightness(.97)}
+  .obtns .lnk:hover{text-decoration:underline}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <img src="icons/logo-white.png" alt="7senses" class="logo"><h1>Xử lý đơn</h1>
+    <span class="sp"></span>
+    <button id="refreshBtn" title="Tải lại từ Google Sheet">↻<span class="wide"> Làm mới</span></button>
+    <a href="./index.html">Lên đơn</a>
+  </header>
+  <div class="bar">
+    <input id="search" type="text" placeholder="Tìm mã đơn, SĐT, sản phẩm…">
+    <div class="filters">
+      <button class="chip on" data-filter="ALL">Tất cả</button>
+      <button class="chip" data-filter="HN">HN</button>
+      <button class="chip" data-filter="SG">SG</button>
+      <button class="chip" id="foldAll">Thu gọn</button>
+    </div>
+    <span class="updated" id="updated"></span>
+  </div>
+  <nav class="ctabs" id="ctabs"></nav>
+  <main class="board" id="board"></main>
+</div>
+
+<script>
+/* ================= CẤU HÌNH (dùng chung với app Lên đơn) ================= */
+const LS_CFG = '7s_config', LS_REMOTE = '7s_remote', LS_FOLD = '7s_board_fold';
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbzr25t4SitU3tgMcS5DWxn1n47D63cNrozyCMrU4F3UjzqMtDccMzzEyXDTiqzRKPyGVg/exec';
+const DEAD_URLS = ['https://script.google.com/macros/s/AKfycbwX3bBBOABtipXp1_dRFDLk56Vbq7Wqb7tSsLzH3ROix4r0_OF6rVeDTuFAbIlRl4B0yA/exec'];
+const apiUrl = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch {}
+  return c.url && !DEAD_URLS.includes(c.url) ? c.url : DEFAULT_URL; };
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+
+const STATUSES = ['Đơn mới', 'Đã bọc', 'Đã ship'];
+const COLS = [
+  { st: STATUSES[0], title: 'Đơn mới', empty: 'Không có đơn mới' },
+  { st: STATUSES[1], title: 'Đã bọc', empty: 'Chưa có đơn nào đã bọc' },
+  { st: STATUSES[2], title: 'Đã ship', note: 'hôm nay', empty: 'Hôm nay chưa ship đơn nào' },
+];
+const BILL_DONE = 'Đã bill', BILL_NOT = 'Chưa bill';
+let filter = 'ALL', activeCol = 0;
+let foldAll = localStorage.getItem(LS_FOLD) === '1';
+const folded = new Map();          // id → true/false (ghi đè "Thu gọn tất cả" cho từng thẻ)
+const pending = {};                // id → trạng thái đang gửi lên Sheet (giữ khi danh sách tải lại)
+
+/* ================= TIỆN ÍCH ================= */
+function toast(msg, bad) {
+  $$('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+const isCode = c => /^(Đơn \d+|(HN|SG)\d+)$/.test(c || '');
+const codeName = o => !isCode(o.code) ? 'đơn ' + o.branch : /^Đơn/.test(o.code) ? o.code + ' ' + o.branch : o.code;
+function nowViStr() {
+  const d = new Date(Date.now() + 7 * 3600e3), p = n => String(n).padStart(2, '0');
+  return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} ${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+}
+const todayVi = () => nowViStr().slice(-10);
+function parseViTime(str) {
+  const m = String(str).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\D+(\d{1,2})\/(\d{1,2})\/(\d{4})/) ||
+            String(str).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\D+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return 0;
+  return /^\d{1,2}:/.test(m[0]) ? new Date(m[6], m[5] - 1, m[4], m[1], m[2], m[3] || 0).getTime()
+                                : new Date(m[3], m[2] - 1, m[1], m[4], m[5], m[6] || 0).getTime();
+}
+const hhmm = s => (String(s || '').match(/\d{1,2}:\d{2}/) || [''])[0];
+const PAY = { COD: 'COD', CK: 'Chuyển khoản', COD1P: 'COD 1 phần' };
+function moneyLine(f) {
+  if (!f) return '';
+  const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(x) ? x : 0; };
+  const a = n(f.amount), sh = n(f.shipFee), pay = PAY[f.paymentType] || f.paymentType || '';
+  if (!a && !sh) return '';
+  if (/shopee/i.test(f.destination || '') || /shopee/i.test(pay)) return `${a} (Shopee)`;
+  const part = n(f.paymentPartAmount);
+  return `${a} + ${sh} = ${a + sh} (${pay}${/1 phần/.test(pay) && part ? ' – thu ' + part : ''})`;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); return ok;
+  }
+}
+async function post(body) {
+  const res = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.ok) throw new Error(j.error || 'HTTP ' + res.status);
+  return j;
+}
+
+/* ================= DỮ LIỆU ================= */
+const loadRemote = () => { try { return JSON.parse(localStorage.getItem(LS_REMOTE)); } catch { return null; } };
+const saveRemote = r => localStorage.setItem(LS_REMOTE, JSON.stringify(r));
+function patchRemote(id, fn) { const r = loadRemote(); if (!r) return; const it = r.orders.find(x => x.id === id); if (it) { fn(it); saveRemote(r); } }
+let items = {};
+function columns() {
+  const r = loadRemote(), cols = [[], [], []];
+  items = {};
+  (r ? r.orders : []).forEach(o => {
+    const st = pending[o.id] || o.status || STATUSES[0];
+    const k = Math.max(0, STATUSES.indexOf(st));
+    if (k === 2 && !pending[o.id] && !String(o.shippedAt || '').includes(todayVi())) return; // Đã ship: chỉ hôm nay
+    const it = { ...o, status: st, ts: parseViTime(o.createdAt), shipTs: parseViTime(o.shippedAt) || Date.now() };
+    items[o.id] = it; cols[k].push(it);
+  });
+  cols[0].sort((a, b) => a.ts - b.ts);            // đơn cũ nhất lên đầu để xử lý trước
+  cols[1].sort((a, b) => a.ts - b.ts);
+  cols[2].sort((a, b) => b.shipTs - a.shipTs);    // mới ship lên đầu
+  return cols;
+}
+let loading = false;
+async function refresh(showToast) {
+  if (loading || dragId) return; loading = true; $('#refreshBtn').classList.add('spin');
+  try {
+    const startedAt = Date.now();
+    const u = apiUrl(); const res = await fetch(u + (u.includes('?') ? '&' : '?') + 'action=list');
+    const j = await res.json();
+    if (!j.orders) throw new Error(j.error || 'Apps Script chưa hỗ trợ đọc danh sách');
+    saveRemote({ fetchedAt: startedAt, orders: j.orders });
+    render();
+    if (showToast) toast('Đã cập nhật từ Google Sheet');
+  } catch (e) { if (showToast) toast('Không tải được danh sách: ' + e.message, true); }
+  finally { loading = false; $('#refreshBtn').classList.remove('spin'); }
+}
+
+/* ================= HIỂN THỊ ================= */
+const isFolded = id => folded.has(id) ? folded.get(id) : foldAll;
+function cardHtml(o, k) {
+  const when = k === 2 ? 'Ship ' + hhmm(o.shippedAt) : hhmm(o.createdAt) + ' ' + (String(o.createdAt || '').match(/\d{1,2}\/\d{1,2}/) || [''])[0];
+  const m = moneyLine(o.f);
+  const mv = [];
+  if (k > 0) mv.push(`<button class="t${k - 1}" data-move="${k - 1}" title="Chuyển về ${STATUSES[k - 1]}">← ${k === 1 ? 'Mới' : 'Bọc'}</button>`);
+  if (k < 2) mv.push(`<button class="t${k + 1}" data-move="${k + 1}">${STATUSES[k + 1]} →</button>`);
+  return `<div class="order${isFolded(o.id) ? ' collapsed' : ''}${pending[o.id] ? ' busy' : ''}" data-id="${esc(o.id)}" draggable="true">
+    <div class="ohead"><span class="oid">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span><span>${esc(when)}</span>
+      ${o.bill ? `<button class="bill${o.bill === BILL_DONE ? ' done' : ''}" data-bill title="Bấm để đổi">${esc(o.bill)}</button>` : ''}</div>
+    <pre class="otext">${esc(o.text)}</pre>
+    ${m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : ''}
+    <div class="obtns"><button class="lnk" data-act="copy">Copy</button><button class="lnk" data-act="fold">${isFolded(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>
+      <div class="mv">${mv.join('')}</div></div>
+  </div>`;
+}
+function render() {
+  const cols = columns(), q = $('#search').value.trim().toLowerCase();
+  const show = cols.map(c => c.filter(o => (filter === 'ALL' || o.branch === filter) &&
+    (!q || (String(o.code || '') + ' ' + String(o.text || '')).toLowerCase().includes(q))));
+  $('#ctabs').innerHTML = COLS.map((c, k) => `<button class="k${k}${k === activeCol ? ' on' : ''}" data-col="${k}">${c.title} <span class="n">${show[k].length}</span></button>`).join('');
+  const board = $('#board'), scrolls = $$('.cbody').map(b => b.scrollTop);
+  board.innerHTML = COLS.map((c, k) => `<section class="col" data-k="${k}">
+    <div class="chead k${k}">${c.title} <span class="n">${show[k].length}</span>${c.note ? `<small>${c.note}</small>` : ''}</div>
+    <div class="cbody">${show[k].length ? show[k].map(o => cardHtml(o, k)).join('') : `<div class="empty">${!loadRemote() ? 'Đang tải…' : q || filter !== 'ALL' ? 'Không có đơn phù hợp' : c.empty}</div>`}</div>
+  </section>`).join('');
+  $$('.cbody').forEach((b, i) => b.scrollTop = scrolls[i] || 0);
+  const r = loadRemote();
+  $('#updated').textContent = r ? 'Cập nhật ' + new Date(r.fetchedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+  $('#foldAll').classList.toggle('on', foldAll);
+}
+
+/* ================= THAO TÁC ================= */
+async function move(id, k) {
+  const o = items[id]; if (!o || pending[id]) return;
+  const status = STATUSES[k], from = o.status;
+  if (status === from) return;
+  pending[id] = status; render();
+  try {
+    const j = await post({ action: 'setStatus', id, branch: o.branch, status });
+    patchRemote(id, it => { it.status = status; it.shippedAt = k === 2 ? (j.shippedAt || nowViStr()) : ''; });
+    toast(`${codeName(o)} → ${status}`);
+  } catch (e) { toast('Không chuyển được ' + codeName(o) + ': ' + e.message, true); }
+  finally { delete pending[id]; render(); }
+}
+async function toggleBill(id, el) {
+  const o = items[id]; if (!o || !o.bill) return;
+  const bill = o.bill === BILL_DONE ? BILL_NOT : BILL_DONE;
+  el.disabled = true; el.textContent = '…';
+  try {
+    const j = await post({ action: 'setBill', id, branch: o.branch, bill });
+    if (j.bill !== bill) throw new Error('Apps Script chưa có cột Bill');
+    patchRemote(id, it => { it.bill = bill; }); render();
+    toast(codeName(o) + ': ' + bill);
+  } catch (e) { el.disabled = false; el.textContent = o.bill; toast('Không đổi được bill: ' + e.message, true); }
+}
+function showCol(k, smooth) {
+  activeCol = k;
+  const col = $$('.col')[k]; if (col) $('#board').scrollTo({ left: col.offsetLeft - 12, behavior: smooth ? 'smooth' : 'auto' });
+  $$('#ctabs button').forEach((b, i) => b.classList.toggle('on', i === k));
+}
+
+document.addEventListener('click', e => {
+  const t = e.target;
+  const f = t.closest('[data-filter]');
+  if (f) { filter = f.dataset.filter; $$('[data-filter]').forEach(b => b.classList.toggle('on', b === f)); return render(); }
+  if (t.closest('#foldAll')) { foldAll = !foldAll; folded.clear(); localStorage.setItem(LS_FOLD, foldAll ? '1' : '0'); return render(); }
+  const c = t.closest('[data-col]'); if (c) return showCol(+c.dataset.col, true);
+  const card = t.closest('.order'); if (!card) return;
+  const id = card.dataset.id;
+  const mv = t.closest('[data-move]'); if (mv) return move(id, +mv.dataset.move);
+  const bb = t.closest('[data-bill]'); if (bb) return toggleBill(id, bb);
+  const act = t.closest('[data-act]'); if (!act) return;
+  if (act.dataset.act === 'copy') copyText(items[id].text).then(ok => toast(ok ? '📋 Đã copy ' + codeName(items[id]) : 'Không copy được', !ok));
+  if (act.dataset.act === 'fold') {
+    const v = card.classList.toggle('collapsed'); folded.set(id, v); act.textContent = v ? 'Mở rộng' : 'Thu gọn';
+  }
+});
+// Điện thoại: vuốt ngang giữa các cột → tab cột tương ứng sáng lên.
+$('#board').addEventListener('scroll', () => {
+  const b = $('#board'), w = b.clientWidth; if (!w) return;
+  const k = Math.round(b.scrollLeft / ($$('.col')[1]?.offsetLeft - $$('.col')[0]?.offsetLeft || w));
+  if (k !== activeCol && k >= 0 && k <= 2) { activeCol = k; $$('#ctabs button').forEach((x, i) => x.classList.toggle('on', i === k)); }
+}, { passive: true });
+// Máy tính: kéo thả thẻ sang cột khác.
+let dragId = null;
+document.addEventListener('dragstart', e => { const card = e.target.closest?.('.order'); if (!card) return;
+  dragId = card.dataset.id; card.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+document.addEventListener('dragend', () => { dragId = null; $$('.dragging,.over').forEach(x => x.classList.remove('dragging', 'over')); });
+document.addEventListener('dragover', e => { const col = e.target.closest?.('.col'); if (!col || !dragId) return;
+  e.preventDefault(); $$('.col.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); });
+document.addEventListener('drop', e => { const col = e.target.closest?.('.col'); if (!col || !dragId) return;
+  e.preventDefault(); const id = dragId; col.classList.remove('over'); move(id, +col.dataset.k); });
+$('#search').addEventListener('input', render);
+$('#refreshBtn').onclick = () => refresh(true);
+
+/* ================= KHỞI ĐỘNG ================= */
+render(); refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 30000);   // tự cập nhật mỗi 30 giây
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
