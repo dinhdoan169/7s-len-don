@@ -117,6 +117,9 @@ footer a{color:var(--pink);font-weight:600}
 .hint{font-size:12px;color:var(--sub);margin:6px 2px 0}
 .hint ol{padding-left:18px;margin:4px 0}
 .hint code{background:#fff;padding:0 4px;border-radius:3px;font-size:12px}
+.order{position:relative}
+.stamp{position:absolute;right:12px;top:34px;transform:rotate(-12deg);border:2.5px solid #d9262c;outline:1px solid rgba(217,38,44,.45);outline-offset:2px;color:#d9262c;border-radius:6px;padding:3px 9px 2px;font-size:13px;font-weight:900;letter-spacing:1.5px;line-height:1.1;text-align:center;background:rgba(255,255,255,.75);opacity:.88;pointer-events:none;z-index:1}
+.stamp b{display:block;font-size:16px;letter-spacing:.5px}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:rgba(48,50,51,.95);color:#fff;padding:9px 14px;border-radius:var(--radius);font-size:13px;z-index:99;max-width:90%;text-align:center}
 .toast.bad{background:var(--red)}
 .preview{white-space:pre-wrap;background:#fff;border-radius:var(--radius);padding:10px;font-size:13px;margin:8px 0;font-family:inherit}
@@ -836,6 +839,22 @@ function moneyLine(o) {
   const part = n(f.paymentPartAmount);
   return `${a} + ${sh} = ${a + sh} (${pay}${/1 phần/.test(pay) && part ? ' – thu ' + part : ''})`;
 }
+// Con dấu "THU COD" cho đơn COD / COD 1 phần để nhân viên không quên thu tiền.
+function codStamp(f, text) {
+  const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(x) ? x : 0; };
+  let amt = '';
+  if (f && f.paymentType) {
+    const pay = { COD1P: 'COD 1 phần', CK: 'Chuyển khoản' }[f.paymentType] || String(f.paymentType);
+    if (pay === 'COD') amt = n(f.amount) + n(f.shipFee);
+    else if (/^COD 1 phần/.test(pay)) amt = n(f.paymentPartAmount);
+    else return '';
+  } else {
+    const m = String(text || '').match(/TT: COD (?:1 phần – thu )?([\d.,]+)k/);
+    if (!m) return '';
+    amt = m[1];
+  }
+  return `<div class="stamp" title="Đơn COD – nhớ thu tiền">THU COD${amt ? `<b>${esc(String(amt).replace('.', ','))}K</b>` : ''}</div>`;
+}
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
 function renderList() {
   // Chỉ hiện đơn chưa hoàn thành: đơn đã chuyển "Đã ship" trên Google Sheet bị ẩn.
@@ -863,7 +882,7 @@ function renderList() {
       <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>&nbsp; ${when}</span>
       ${o.bill ? `<button class="bill${o.bill === BILL_DONE ? ' done' : ''}" data-bill title="Bấm để đổi">${esc(o.bill)}</button>` : ''}
       ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
-      <pre class="otext">${esc(o.text)}</pre>
+      ${codStamp(o.f || loadOrders().find(x => x.id === o.id), o.text)}<pre class="otext">${esc(o.text)}</pre>
       ${(m => m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : '')(moneyLine(o))}
       <div class="obtns"><button data-act="copy">Copy</button>${canEdit(o) ? '<button data-act="edit">Sửa</button>' : ''}<button data-act="more">${collapsedIds.has(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>
       ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}<button class="del" data-act="del">Xoá</button></div>

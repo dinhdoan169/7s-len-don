@@ -77,6 +77,9 @@ header button.spin{opacity:.6}
 .mv .t0{border-color:var(--c0line);background:var(--c0bg);color:var(--c0)}
 .mv .t1{border-color:var(--c1line);background:var(--c1bg);color:var(--c1)}
 .mv .t2{border-color:var(--c2line);background:var(--c2bg);color:var(--green)}
+.order{position:relative}
+.stamp{position:absolute;right:12px;top:34px;transform:rotate(-12deg);border:2.5px solid #d9262c;outline:1px solid rgba(217,38,44,.45);outline-offset:2px;color:#d9262c;border-radius:6px;padding:3px 9px 2px;font-size:13px;font-weight:900;letter-spacing:1.5px;line-height:1.1;text-align:center;background:rgba(255,255,255,.75);opacity:.88;pointer-events:none;z-index:1}
+.stamp b{display:block;font-size:16px;letter-spacing:.5px}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:rgba(48,50,51,.95);color:#fff;padding:9px 14px;border-radius:var(--radius);font-size:13px;z-index:99;max-width:90%;text-align:center}
 .toast.bad{background:var(--red)}
 @media (max-width:420px){.wide{display:none}header h1{display:none}header{gap:8px}header a,header button{padding:5px 10px}}
@@ -160,6 +163,22 @@ function toast(msg, bad) {
   $$('.toast').forEach(t => t.remove());
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+// Con dấu "THU COD" cho đơn COD / COD 1 phần để nhân viên không quên thu tiền.
+function codStamp(f, text) {
+  const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(x) ? x : 0; };
+  let amt = '';
+  if (f && f.paymentType) {
+    const pay = { COD1P: 'COD 1 phần', CK: 'Chuyển khoản' }[f.paymentType] || String(f.paymentType);
+    if (pay === 'COD') amt = n(f.amount) + n(f.shipFee);
+    else if (/^COD 1 phần/.test(pay)) amt = n(f.paymentPartAmount);
+    else return '';
+  } else {
+    const m = String(text || '').match(/TT: COD (?:1 phần – thu )?([\d.,]+)k/);
+    if (!m) return '';
+    amt = m[1];
+  }
+  return `<div class="stamp" title="Đơn COD – nhớ thu tiền">THU COD${amt ? `<b>${esc(String(amt).replace('.', ','))}K</b>` : ''}</div>`;
 }
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
 const isCode = c => /^(Đơn \d+|(HN|SG)\d+)$/.test(c || '');
@@ -250,7 +269,7 @@ function cardHtml(o, k) {
   return `<div class="order${isFolded(o.id) ? ' collapsed' : ''}${pending[o.id] ? ' busy' : ''}" data-id="${esc(o.id)}" draggable="true">
     <div class="ohead"><span class="oid">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span><span>${esc(when)}</span>
       ${o.bill ? `<button class="bill${o.bill === BILL_DONE ? ' done' : ''}" data-bill title="Bấm để đổi">${esc(o.bill)}</button>` : ''}</div>
-    <pre class="otext">${esc(o.text)}</pre>
+    ${codStamp(o.f, o.text)}<pre class="otext">${esc(o.text)}</pre>
     ${m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : ''}
     <div class="obtns"><button class="lnk" data-act="copy">Copy</button><button class="lnk" data-act="fold">${isFolded(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>
       <div class="mv">${mv.join('')}</div></div>
