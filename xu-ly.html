@@ -136,7 +136,7 @@ body.picking .app{visibility:hidden}
 
 <script>
 /* ================= CẤU HÌNH (dùng chung với app Lên đơn) ================= */
-const LS_CFG = '7s_config', LS_BRANCH = '7s_board_branch', LS_REMOTE = '7s_remote', LS_FOLD = '7s_board_fold';
+const LS_CFG = '7s_config', LS_BRANCH = '7s_board_branch', LS_REMOTE = '7s_remote';
 const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbzr25t4SitU3tgMcS5DWxn1n47D63cNrozyCMrU4F3UjzqMtDccMzzEyXDTiqzRKPyGVg/exec';
 const DEAD_URLS = ['https://script.google.com/macros/s/AKfycbwX3bBBOABtipXp1_dRFDLk56Vbq7Wqb7tSsLzH3ROix4r0_OF6rVeDTuFAbIlRl4B0yA/exec'];
 const apiUrl = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(LS_CFG)) || {}; } catch {}
@@ -151,7 +151,7 @@ const COLS = [
 ];
 const BILL_DONE = 'Đã bill', BILL_NOT = 'Chưa bill';
 let filter = 'ALL', activeCol = 0;
-let foldAll = localStorage.getItem(LS_FOLD) === '1';
+let foldAll = false;               // mặc định mở rộng; mỗi lần mở trang đều về mở rộng
 const folded = new Map();          // id → true/false (ghi đè "Thu gọn tất cả" cho từng thẻ)
 const pending = {};                // id → trạng thái đang gửi lên Sheet (giữ khi danh sách tải lại)
 
@@ -269,7 +269,7 @@ function render() {
   $$('.cbody').forEach((b, i) => b.scrollTop = scrolls[i] || 0);
   const r = loadRemote();
   $('#updated').textContent = r ? 'Cập nhật ' + new Date(r.fetchedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
-  $('#foldAll').classList.toggle('on', foldAll);
+  $('#foldAll').classList.toggle('on', foldAll); $('#foldAll').textContent = foldAll ? 'Mở rộng' : 'Thu gọn';
 }
 
 /* ================= THAO TÁC ================= */
@@ -306,7 +306,7 @@ document.addEventListener('click', e => {
   const t = e.target;
   const br = t.closest('[data-branch]'); if (br) return chooseBranch(br.dataset.branch);
   if (t.closest('#branchBtn')) return openPicker();
-  if (t.closest('#foldAll')) { foldAll = !foldAll; folded.clear(); localStorage.setItem(LS_FOLD, foldAll ? '1' : '0'); return render(); }
+  if (t.closest('#foldAll')) { foldAll = !foldAll; folded.clear(); return render(); }
   const c = t.closest('[data-col]'); if (c) return showCol(+c.dataset.col, true);
   const card = t.closest('.order'); if (!card) return;
   const id = card.dataset.id;
