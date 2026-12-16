@@ -1,0 +1,122 @@
+/* ===== Giao diện "Liquid Glass" dùng chung cho Lên đơn, Xử lý đơn, Quản lý =====
+   Nền màu loang (đỏ thương hiệu + hồng + cam nhạt), các khối là kính mờ trong suốt:
+   nền trắng bán trong suốt + làm mờ phía sau + viền sáng + bóng mềm. Nạp SAU style của từng trang. */
+:root{
+  --glass:rgba(255,255,255,.58);
+  --glass-strong:rgba(255,255,255,.78);
+  --glass-edge:rgba(255,255,255,.75);
+  --glass-shadow:0 8px 30px rgba(120,20,35,.10),0 1px 2px rgba(120,20,35,.06);
+  --glass-hi:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.25);
+  --blur:blur(22px) saturate(180%);
+  --sep:rgba(48,50,51,.08);
+  --line:rgba(48,50,51,.12);
+}
+html{background:#f6e9ec;min-height:100%}
+body{min-height:100vh}
+body{
+  background:
+    radial-gradient(42rem 32rem at -10% -5%,rgba(174,37,45,.40),transparent 60%),
+    radial-gradient(36rem 30rem at 110% 10%,rgba(255,138,101,.38),transparent 60%),
+    radial-gradient(40rem 34rem at 80% 110%,rgba(200,52,59,.30),transparent 60%),
+    radial-gradient(26rem 22rem at 45% 45%,rgba(255,170,190,.30),transparent 60%),
+    radial-gradient(30rem 26rem at 0% 100%,rgba(255,196,210,.55),transparent 60%),
+    linear-gradient(160deg,#fbf1f3,#f4e4e8)!important;
+  background-attachment:fixed!important;
+}
+.app,main,.board{background:transparent!important}
+
+/* ---- thanh tiêu đề: kính đỏ ---- */
+header,.app>h1{
+  background:linear-gradient(120deg,rgba(168,32,42,.9),rgba(196,48,56,.86))!important;
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  box-shadow:0 6px 24px rgba(174,37,45,.25),inset 0 -1px 0 rgba(255,255,255,.25);
+}
+header a,header button{background:rgba(255,255,255,.2)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35);border:1px solid rgba(255,255,255,.3)!important}
+
+/* ---- các khối kính ---- */
+.card,.total,.empty,.col,.seg,.bar,.ctabs,.hist .hbar,.sheet,.editbar,.tblwrap,
+.app>footer{
+  background:var(--glass)!important;
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  border:1px solid var(--glass-edge)!important;
+  box-shadow:var(--glass-shadow),var(--glass-hi);
+}
+.seg,.bar,.ctabs,.hist .hbar{box-shadow:0 4px 18px rgba(120,20,35,.06),var(--glass-hi);border-width:0 0 1px!important}
+.hist{background:linear-gradient(160deg,rgba(251,241,243,.92),rgba(244,228,232,.92))!important;-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)}
+.col{border-radius:18px!important}
+.card{border-radius:18px!important}
+.total{background:linear-gradient(120deg,rgba(255,255,255,.7),rgba(251,226,229,.6))!important}
+
+/* thẻ đơn: kính sáng hơn để chữ dễ đọc */
+.order{
+  background:var(--glass-strong)!important;
+  border:1px solid rgba(255,255,255,.9);
+  border-radius:16px!important;
+  box-shadow:0 6px 20px rgba(120,20,35,.08),var(--glass-hi)!important;
+  -webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%);
+}
+.order.editing{box-shadow:0 0 0 2px var(--orange),0 6px 20px rgba(120,20,35,.08)!important}
+
+/* ---- ô nhập & nút dạng viên kính ---- */
+input[type=text],input[type=tel],input[type=number],input[type=url],input[type=password],textarea,.bar input,#hSearch{
+  background:rgba(255,255,255,.65)!important;
+  border:1px solid rgba(255,255,255,.85)!important;
+  box-shadow:inset 0 1px 3px rgba(120,20,35,.08);
+}
+input:focus,textarea:focus{border-color:var(--pink)!important;background:rgba(255,255,255,.88)!important}
+.err{border-color:var(--red)!important;background:rgba(255,240,240,.85)!important}
+.chip,.quick,.stsel button,.btn.ghost,.btn.danger,.mv button,.bill{
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 1px 3px rgba(120,20,35,.06);
+}
+.chip,.quick,.btn.ghost,.btn.danger,.stsel button{background:rgba(255,255,255,.55)!important;border-color:rgba(255,255,255,.85)!important}
+.chip.on{background:linear-gradient(120deg,rgba(174,37,45,.16),rgba(255,138,101,.14))!important;border-color:rgba(174,37,45,.45)!important}
+.quick{color:var(--pink)}
+.btn.hn,.btn.save{background:linear-gradient(120deg,#ae252d,#d2464c)!important;box-shadow:0 8px 20px rgba(174,37,45,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn.sg{background:linear-gradient(120deg,#13894f,#2bbd75)!important;box-shadow:0 8px 20px rgba(26,162,96,.28),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn{border-radius:14px!important}
+.chip,.quick,.stsel button,.mv button{border-radius:999px!important}
+.chips .chip,.stsel button{border-radius:12px!important}
+.stsel button.on.s0{background:rgba(255,247,230,.85)!important;border-color:#f5c26b!important}
+.stsel button.on.s1{background:rgba(237,244,255,.85)!important;border-color:#9cc0f5!important}
+.stsel button.on.s2{background:rgba(234,250,242,.85)!important;border-color:#8fd8b3!important}
+
+/* tab & huy hiệu */
+.seg button.on{background:linear-gradient(180deg,transparent 60%,rgba(174,37,45,.08))}
+.ctabs button.on{background:rgba(255,255,255,.35)}
+
+/* bảng (Quản lý) */
+table{background:transparent!important}
+th{background:rgba(255,255,255,.45)!important}
+td{background:rgba(255,255,255,.35)}
+.bar i{box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.split .bar,.card .bar{background:rgba(48,50,51,.08)!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* hộp nổi */
+.mask{background:rgba(60,10,20,.25)!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet{background:rgba(250,240,242,.82)!important}
+.toast{background:rgba(48,50,51,.72)!important;-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);border:1px solid rgba(255,255,255,.2);border-radius:14px!important;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.toast.bad{background:rgba(224,55,61,.85)!important}
+
+/* màn chọn chi nhánh / màn khoá: nút kính trên nền đỏ */
+.pbox button{background:rgba(255,255,255,.82)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.9)!important;box-shadow:0 8px 24px rgba(80,0,10,.18),inset 0 1px 0 #fff}
+.pick,.lock{background:
+  radial-gradient(30rem 24rem at 10% 0%,rgba(255,138,101,.55),transparent 60%),
+  radial-gradient(30rem 24rem at 100% 100%,rgba(120,10,30,.6),transparent 60%),
+  linear-gradient(160deg,#ae252d,#c8343b)!important}
+.lock input{background:rgba(255,255,255,.88)!important}
+.lock button{background:rgba(30,20,22,.55)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.25)!important}
+
+/* chân trang trên điện thoại */
+footer{background:transparent}
+
+/* máy tính: chân trang nằm cạnh tiêu đề dùng cùng kính đỏ */
+@media (min-width:900px){
+  .app>footer{background:rgba(196,48,56,.86)!important;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:0!important;border-radius:0!important}
+}
+@media (prefers-reduced-transparency:reduce){
+  .card,.col,.order,.seg,.bar,.ctabs,.sheet,.empty{background:#fff!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
+/* Xử lý đơn: hàng nút lọc tự xuống dòng trên điện thoại */
+.bar .filters{flex-wrap:wrap}
