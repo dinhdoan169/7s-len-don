@@ -155,14 +155,12 @@ body.picking .app{visibility:hidden}
   </header>
   <div class="hbar">
     <div class="row">
-      <button class="chip" data-range="0">Hôm nay</button>
-      <button class="chip" data-range="1">Hôm qua</button>
+      <span class="sum">Gần nhất:</span>
+      <button class="chip" data-range="3">3 ngày</button>
       <button class="chip" data-range="7">7 ngày</button>
       <button class="chip" data-range="30">30 ngày</button>
-    </div>
-    <div class="row">
-      <span class="sum">Từ</span><input type="date" id="hFrom"><span class="sum">đến</span><input type="date" id="hTo">
       <span class="sum" id="hBranch"></span>
+      <input type="hidden" id="hFrom"><input type="hidden" id="hTo">
     </div>
     <div class="row"><input id="hSearch" type="text" placeholder="Tìm mã đơn, SĐT, sản phẩm…" style="flex:1;border:1px solid var(--line);border-radius:var(--radius);padding:7px 10px;font:inherit;font-size:14px;outline:none"></div>
   </div>
@@ -431,7 +429,7 @@ const WD = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6
 let histState = 'idle', histErr = '', histSeq = 0;
 function openHist() {
   $('#hist').classList.remove('hide');
-  if (!$('#hFrom').value) setRange(7); else loadHist();
+  if (!$('#hFrom').value) setRange(3); else loadHist();
 }
 function closeHist() { $('#hist').classList.add('hide'); }
 function setRange(n) {
@@ -482,8 +480,6 @@ function histRender() {
       <div class="hgrid">${os.map(o => cardHtml(o, 2)).join('')}</div>`;
   }).join('');
 }
-$('#hFrom').addEventListener('change', loadHist);
-$('#hTo').addEventListener('change', loadHist);
 $('#hSearch').addEventListener('input', histRender);
 
 /* ================= KHỞI ĐỘNG ================= */
