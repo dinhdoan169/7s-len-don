@@ -22,6 +22,11 @@ const H = {
   id: 'ID hệ thống', shippedAt: 'Thời gian ship'
 };
 const TZ = 'Asia/Ho_Chi_Minh';
+// Mật khẩu app: mọi yêu cầu từ app phải kèm đúng mật khẩu này. Để trống '' = không khoá.
+// (Mật khẩu thật chỉ dán khi triển khai, không lưu lên GitHub.)
+const APP_PASSWORD = '';
+function authed_(k) { return !APP_PASSWORD || String(k || '') === APP_PASSWORD; }
+const DENIED = { ok: false, auth: false, error: 'Sai mật khẩu' };
 const MAX_CODE = 99; // HN1 → HN99 rồi quay lại HN1 (SG tương tự), đếm riêng từng chi nhánh
 
 // Vị trí cột (tính từ 1) theo tên tiêu đề. Thiếu cột nào thì tự thêm vào cuối.
@@ -96,6 +101,7 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     const d = JSON.parse(e.postData.contents);
+    if (!authed_(d.key)) return json(DENIED);
     if (d.test) return json({ ok: true, test: true });
     if (d.action === 'setStatus') return setStatus_(d);
     if (d.action === 'update') return updateOrder_(d);
@@ -137,8 +143,9 @@ function doPost(e) {
 const STATUS_LOOKBACK = 1000; // số dòng cuối mỗi tab được đọc
 function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
+  if (action !== 'status' && action !== 'list' && action !== 'shipped') return json({ ok: true, app: '7senses' });
+  if (!authed_(e.parameter.key)) return json(DENIED);
   if (action === 'shipped') return shippedList_(e.parameter);
-  if (action !== 'status' && action !== 'list') return json({ ok: true, app: '7senses' });
   const statuses = {}, orders = [];
   const today = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy');
   eachOrder_(STATUS_LOOKBACK, function (o) {
