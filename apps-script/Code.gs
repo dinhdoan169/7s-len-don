@@ -137,29 +137,36 @@ function doPost(e) {
 const STATUS_LOOKBACK = 1000; // số dòng cuối mỗi tab được đọc
 function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
+  if (action === 'shipped') return shippedList_(e.parameter);
   if (action !== 'status' && action !== 'list') return json({ ok: true, app: '7senses' });
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
   const statuses = {}, orders = [];
   const today = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy');
+  eachOrder_(STATUS_LOOKBACK, function (o) {
+    statuses[o.id] = o.status;
+    if (o.status === STATUSES[2] && o.shippedAt.slice(-10) !== today) return; // đã ship từ hôm trước → không trả về
+    orders.push(o);
+  });
+  return action === 'list' ? json({ ok: true, orders: orders }) : json({ ok: true, statuses: statuses });
+}
+
+// Đọc từng đơn ở cả 2 tab (lookback: số dòng cuối mỗi tab; 0 = toàn bộ).
+function eachOrder_(lookback, fn) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
   Object.keys(SHEET_BY_BRANCH).forEach(function (b) {
     const sh = ss.getSheetByName(SHEET_BY_BRANCH[b]);
     if (!sh) return;
     const last = sh.getLastRow();
     if (last < 2) return;
     const c = cols_(sh);
-    const start = Math.max(2, last - STATUS_LOOKBACK + 1);
+    const start = lookback ? Math.max(2, last - lookback + 1) : 2;
     const range = sh.getRange(start, 1, last - start + 1, c.width);
     const raw = range.getValues();
     range.getDisplayValues().forEach(function (r, i) {
       const v = raw[i], g = function (k) { return r[c[k] - 1]; }, gv = function (k) { return v[c[k] - 1]; };
       const id = g('id') || g('code');
       if (!id) return;
-      const status = g('status');
-      statuses[id] = status;
-      const shipped = gv('shippedAt') instanceof Date ? fmtTime_(gv('shippedAt')) : '';
-      if (status === STATUSES[2] && shipped.slice(-10) !== today) return; // đã ship từ hôm trước → không trả về
-      orders.push({ status: status, id: id, shippedAt: shipped, bill: g('bill') || BILLS[0], code: g('code'),
-        createdAt: g('createdAt'), branch: g('branch') || b,
+      fn({ status: g('status'), id: id, shippedAt: gv('shippedAt') instanceof Date ? fmtTime_(gv('shippedAt')) : '',
+        bill: g('bill') || BILLS[0], code: g('code'), createdAt: g('createdAt'), branch: g('branch') || b,
         text: g('text') || [g('productInfo'), g('destination'), g('phone'), g('address')].filter(String).join('\n'),
         // các trường để app điền sẵn khi bấm "Sửa"
         f: { productInfo: g('productInfo'), destination: g('destination'), phone: g('phone'), address: g('address'),
@@ -167,7 +174,20 @@ function doGet(e) {
              shipFee: gv('shipFee'), paymentType: g('paymentType'), paymentPartAmount: gv('paymentPartAmount'), notes: g('notes') } });
     });
   });
-  return action === 'list' ? json({ ok: true, orders: orders }) : json({ ok: true, statuses: statuses });
+}
+
+// Đơn đã ship trong khoảng ngày ?from=dd/MM/yyyy&to=dd/MM/yyyy (theo cột "Thời gian ship").
+function shippedList_(p) {
+  const key = function (s) { const m = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + m[2] + m[1] : ''; };
+  const today = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy');
+  const from = key(p.from || p.date || today), to = key(p.to || p.date || p.from || today);
+  const orders = [];
+  eachOrder_(0, function (o) {
+    if (o.status !== STATUSES[2] || !o.shippedAt) return;
+    const k = key(o.shippedAt);
+    if (k >= from && k <= to) orders.push(o);
+  });
+  return json({ ok: true, shipped: true, orders: orders });
 }
 
 // Đổi trạng thái 1 đơn → ghi vào cột Trạng thái (và Thời gian ship).
