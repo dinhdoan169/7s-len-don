@@ -94,6 +94,8 @@ header button.spin{opacity:.6}
 .hist .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .hist input[type=date]{border:1px solid var(--line);border-radius:var(--radius);padding:5px 8px;font:inherit;font-size:13px;background:#fff;color:var(--text);min-width:0}
 .hist .sum{font-size:12px;color:var(--sub)}
+#hNote:empty{display:none}
+#hNote .hl{border:0;background:none;color:var(--pink);font-weight:700;text-decoration:underline;padding:0;font-size:12px}
 .hbody{flex:1;min-height:0;overflow-y:auto;padding:10px 12px calc(env(safe-area-inset-bottom) + 16px)}
 .hbody .wrap{max-width:1100px;margin:0 auto}
 .hday{display:flex;align-items:baseline;gap:8px;font-size:14px;font-weight:700;margin:6px 2px 8px;color:var(--c2)}
@@ -165,6 +167,7 @@ body.picking .app{visibility:hidden}
       <span class="sum" id="hBranch"></span>
       <input type="hidden" id="hFrom"><input type="hidden" id="hTo">
     </div>
+    <div class="sum" id="hNote"></div>
     <div class="row"><input id="hSearch" type="text" placeholder="Tìm mã đơn, SĐT, sản phẩm…" style="flex:1;border:1px solid var(--line);border-radius:var(--radius);padding:7px 10px;font:inherit;font-size:14px;outline:none"></div>
   </div>
   <div class="hbody"><div class="wrap" id="hList"></div></div>
@@ -375,6 +378,7 @@ document.addEventListener('click', e => {
   if (t.closest('#histBtn,[data-hist]')) return openHist();
   if (t.closest('#histClose')) return closeHist();
   const rg = t.closest('[data-range]'); if (rg) return setRange(+rg.dataset.range);
+  if (t.closest('[data-histretry]')) return loadHist();
   const card = t.closest('.order'); if (!card) return;
   const id = card.dataset.id;
   const mv = t.closest('[data-move]'); if (mv) return move(id, +mv.dataset.move);
@@ -445,29 +449,57 @@ function markRange() {
   $$('[data-range]').forEach(b => { const n = +b.dataset.range;
     b.classList.toggle('on', f === isoVi(n <= 1 ? n : n - 1) && t === isoVi(n === 1 ? 1 : 0)); });
 }
+// Lưu tạm kết quả theo khoảng ngày → mở lại hiện ngay, rồi cập nhật ngầm.
+const LS_HIST = '7s_hist';
+const histCache = () => { try { return JSON.parse(localStorage.getItem(LS_HIST)) || {}; } catch (e) { return {}; } };
+let histNote = '';
+// Google đôi khi phản hồi rất chậm: mỗi lần chờ tối đa 30 giây, tự thử lại 1 lần.
+async function fetchShipped(f, t) {
+  const u = apiUrl(), url = u + (u.includes('?') ? '&' : '?') + 'action=shipped&from=' + encodeURIComponent(toVi(f)) + '&to=' + encodeURIComponent(toVi(t));
+  let lastErr;
+  for (let i = 0; i < 2; i++) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
+    try { return await (await fetch(url, { signal: ctl.signal })).json(); }
+    catch (e) { lastErr = e.name === 'AbortError' ? new Error('Google phản hồi quá lâu') : e; }
+    finally { clearTimeout(timer); }
+  }
+  throw lastErr;
+}
 async function loadHist() {
   let f = $('#hFrom').value, t = $('#hTo').value;
   if (!f || !t) return;
   if (f > t) { [f, t] = [t, f]; $('#hFrom').value = f; $('#hTo').value = t; }
   markRange();
-  const seq = ++histSeq; histState = 'loading'; histRender();
+  const seq = ++histSeq, ck = f + '_' + t, cached = histCache()[ck];
+  if (cached) {
+    histItems = Object.fromEntries(cached.orders.map(o => [o.id, { ...o, ts: parseViTime(o.createdAt), shipTs: parseViTime(o.shippedAt) }]));
+    histState = 'ok'; histNote = 'Đang cập nhật…';
+  } else { histState = 'loading'; histNote = ''; }
+  histRender();
   try {
-    const u = apiUrl();
-    const j = await (await fetch(u + (u.includes('?') ? '&' : '?') + 'action=shipped&from=' + encodeURIComponent(toVi(f)) + '&to=' + encodeURIComponent(toVi(t)))).json();
+    const j = await fetchShipped(f, t);
     if (seq !== histSeq) return;
+    if (j.auth === false) { histState = cached ? 'ok' : 'err'; histErr = 'Cần nhập mật khẩu'; histNote = ''; return histRender(); }
     if (!j.shipped) { histState = 'old'; histItems = {}; return histRender(); }
     histItems = Object.fromEntries(j.orders.map(o => [o.id, { ...o, ts: parseViTime(o.createdAt), shipTs: parseViTime(o.shippedAt) }]));
-    histState = 'ok';
-  } catch (e) { if (seq !== histSeq) return; histState = 'err'; histErr = e.message; }
+    histState = 'ok'; histNote = '';
+    try { localStorage.setItem(LS_HIST, JSON.stringify({ [ck]: { at: Date.now(), orders: j.orders } })); } catch (e) {}
+  } catch (e) {
+    if (seq !== histSeq) return;
+    histErr = e.message;
+    if (cached) { histState = 'ok'; histNote = `Chưa cập nhật được (${e.message}) – đang hiện dữ liệu lúc ${new Date(cached.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}. <button class="hl" data-histretry>Thử lại</button>`; }
+    else histState = 'err';
+  }
   histRender();
 }
 function histRender() {
   if ($('#hist').classList.contains('hide') && histState !== 'ok') return;
   $('#hBranch').textContent = '· ' + (BRANCH_NAME[filter] || 'Toàn Quốc');
   const box = $('#hList');
-  if (histState === 'loading') return box.innerHTML = '<div class="hint2">Đang tải đơn đã ship…</div>';
+  $('#hNote').innerHTML = histState === 'ok' ? histNote : '';
+  if (histState === 'loading') return box.innerHTML = '<div class="hint2">Đang tải đơn đã ship…<br><small>Google đôi khi phản hồi chậm, vui lòng chờ trong giây lát.</small></div>';
   if (histState === 'old') return box.innerHTML = '<div class="hint2">Apps Script chưa cập nhật bản có chức năng xem đơn đã ship theo ngày.<br>Cần dán Code.gs mới và triển khai lại.</div>';
-  if (histState === 'err') return box.innerHTML = `<div class="hint2">Không tải được: ${esc(histErr)}</div>`;
+  if (histState === 'err') return box.innerHTML = `<div class="hint2">Không tải được: ${esc(histErr)}<br><button class="chip" data-histretry style="margin-top:10px">↻ Thử lại</button></div>`;
   const q = $('#hSearch').value.trim().toLowerCase();
   const list = Object.values(histItems).filter(o => (filter === 'ALL' || o.branch === filter) &&
     (!q || (String(o.code || '') + ' ' + String(o.text || '')).toLowerCase().includes(q))).sort((a, b) => b.shipTs - a.shipTs);
