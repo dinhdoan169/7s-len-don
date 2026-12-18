@@ -13,13 +13,13 @@ const BILLS = ['Chưa bill', 'Đã bill'];
 // Thứ tự cột khi tạo tab mới (tab đã có thì đọc theo tên tiêu đề, không phụ thuộc thứ tự).
 const HEADERS = ['Trạng thái', 'Mã đơn', 'Bill', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
   'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
-  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship'];
+  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship', 'Ngày giao'];
 const H = {
   status: 'Trạng thái', code: 'Mã đơn', bill: 'Bill', createdAt: 'Thời gian', branch: 'Chi nhánh', staff: 'Nhân viên',
   productInfo: 'Sản phẩm', destination: 'Phạm vi', phone: 'SĐT', address: 'Địa chỉ', hiddenMessage: 'Thông điệp ẩn',
   card: 'Thiệp', shipType: 'Vận chuyển', amount: 'Tiền hàng (K)', shipFee: 'Phí ship (K)', total: 'Tổng (K)',
   paymentType: 'Thanh toán', paymentPartAmount: 'Thu COD 1 phần (K)', notes: 'Ghi chú', text: 'Nội dung copy',
-  id: 'ID hệ thống', shippedAt: 'Thời gian ship'
+  id: 'ID hệ thống', shippedAt: 'Thời gian ship', deliveryDate: 'Ngày giao'
 };
 const TZ = 'Asia/Ho_Chi_Minh';
 // Mật khẩu app: mọi yêu cầu từ app phải kèm đúng mật khẩu này. Để trống '' = không khoá.
@@ -119,7 +119,7 @@ function doPost(e) {
       productInfo: d.productInfo, destination: d.destination, phone: "'" + (d.phone || ''), address: d.address,
       hiddenMessage: d.hiddenMessage, card: d.card, shipType: d.shipType, amount: d.amount, shipFee: d.shipFee, total: d.total,
       paymentType: d.paymentType, paymentPartAmount: d.paymentPartAmount, notes: d.notes, text: withCode_(d.text, code),
-      id: d.id, shippedAt: ''
+      id: d.id, shippedAt: '', deliveryDate: d.deliveryDate ? "'" + d.deliveryDate : ''
     };
     const row = new Array(c.width).fill('');
     Object.keys(vals).forEach(function (k) { row[c[k] - 1] = vals[k] == null ? '' : vals[k]; });
@@ -178,7 +178,8 @@ function eachOrder_(lookback, fn) {
         // các trường để app điền sẵn khi bấm "Sửa"
         f: { productInfo: g('productInfo'), destination: g('destination'), phone: g('phone'), address: g('address'),
              hiddenMessage: g('hiddenMessage'), card: g('card'), shipType: g('shipType'), amount: gv('amount'),
-             shipFee: gv('shipFee'), paymentType: g('paymentType'), paymentPartAmount: gv('paymentPartAmount'), notes: g('notes') } });
+             shipFee: gv('shipFee'), paymentType: g('paymentType'), paymentPartAmount: gv('paymentPartAmount'), notes: g('notes'),
+             deliveryDate: g('deliveryDate') } });
     });
   });
 }
@@ -222,7 +223,8 @@ function updateOrder_(d) {
   const vals = {
     productInfo: d.productInfo, destination: d.destination, phone: "'" + (d.phone || ''), address: d.address,
     hiddenMessage: d.hiddenMessage, card: d.card, shipType: d.shipType, amount: d.amount, shipFee: d.shipFee, total: d.total,
-    paymentType: d.paymentType, paymentPartAmount: d.paymentPartAmount, notes: d.notes, text: withCode_(d.text, code)
+    paymentType: d.paymentType, paymentPartAmount: d.paymentPartAmount, notes: d.notes, text: withCode_(d.text, code),
+    deliveryDate: d.deliveryDate ? "'" + d.deliveryDate : ''
   };
   Object.keys(vals).forEach(function (k) { sh.getRange(row, c[k]).setValue(vals[k] == null ? '' : vals[k]); });
   return json({ ok: true, code: code });

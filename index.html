@@ -40,14 +40,14 @@ h1{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;margi
 .row+.row{border-top:1px solid var(--sep)}
 .lbl{font-size:13px;color:var(--sub);margin-bottom:5px;display:flex;justify-content:space-between;align-items:center}
 .req{color:var(--red)}
-input[type=text],input[type=tel],input[type=number],input[type=url],textarea{
+input[type=text],input[type=tel],input[type=number],input[type=url],input[type=date],textarea{
   width:100%;border:1px solid var(--line);background:#fff;border-radius:var(--radius);padding:9px 11px;font:inherit;color:var(--text);outline:none;resize:vertical;-webkit-appearance:none}
 input:focus,textarea:focus{border-color:var(--pink)}
 textarea{min-height:64px}
 .err{border-color:var(--red)!important;background:#fff5f5!important}
 .chips{display:grid;gap:6px}
 .chips.c2{grid-template-columns:1fr 1fr}
-.chips.dest{grid-template-columns:repeat(6,1fr)}.chips.dest .chip{grid-column:span 3}.chips.dest .chip.sp{grid-column:span 2}.chips.c3{grid-template-columns:repeat(3,1fr)}
+.chips.dest{grid-template-columns:repeat(6,1fr)}.chips.dest .chip{grid-column:span 3}.chips.dest .chip.sp{grid-column:span 2}.chips.c3{grid-template-columns:repeat(3,1fr)}.chips.c2{grid-template-columns:repeat(2,1fr)}
 .chip{border:1px solid var(--line);background:#fff;border-radius:var(--radius);padding:8px 4px;font-size:13px;color:var(--text)}
 .chip.on{border-color:var(--pink);background:var(--pink-bg);color:var(--pink);font-weight:600}
 .money{display:flex;gap:6px;align-items:center}
@@ -74,6 +74,15 @@ textarea{min-height:64px}
 .editbar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff7e6;color:#8a5a00;border-radius:var(--radius);padding:8px 12px;margin:10px 0 0;font-size:13px;grid-column:1/-1}
 .editbar button{border:0;background:none;color:var(--red);font-size:13px;font-weight:600;cursor:pointer;padding:0}
 .order.editing{box-shadow:inset 0 0 0 2px var(--orange)}
+/* đơn giao sau: nằm cuối danh sách, bôi xám */
+.order.later{background:#eeeef0!important;border:1.5px dashed #b9bac0!important;box-shadow:none!important}
+.order.later .otext,.order.later .omoney{color:#7c7d84}
+.order.later .stamp{opacity:.45}
+.lbadge{display:inline-block;font-size:11px;font-weight:700;color:#5b5c63;background:#dcdde1;border-radius:10px;padding:2px 8px;margin-bottom:6px}
+.lbadge.today{color:#fff;background:var(--orange)}
+.lsep{font-size:12px;font-weight:700;color:var(--sub);margin:14px 2px 6px;display:flex;align-items:center;gap:8px}
+.lsep::after{content:"";flex:1;border-top:1px dashed #c4c5cb}
+#deliveryDate{margin-top:6px}
 .reset{display:block;margin:10px auto 0;border:0;background:none;color:var(--sub);font-size:13px}
 .note{margin-top:8px;font-size:12px;color:var(--pink);background:var(--pink-bg);border-radius:var(--radius);padding:7px 10px}
 /* danh sách */
@@ -150,7 +159,7 @@ footer a{color:var(--pink);font-weight:600}
   .row{padding:6px 0}
   textarea{min-height:50px}
   #hiddenMessageCustomText,#cardCustomText,#notesText{min-height:40px!important}
-  input[type=text],input[type=tel],input[type=number],input[type=url],textarea{padding:7px 10px}
+  input[type=text],input[type=tel],input[type=number],input[type=url],input[type=date],textarea{padding:7px 10px}
   .chip{padding:7px 4px}
   .quick{padding:7px 9px}
   .btn{padding:10px 8px}
@@ -203,6 +212,11 @@ footer a{color:var(--pink);font-weight:600}
       <div class="row nonShopee">
         <div class="lbl"><span>Địa chỉ nhận hàng <span class="req">*</span></span><span style="font-size:11px">Dán kèm SĐT sẽ tự tách</span></div>
         <textarea id="address" placeholder="Số nhà, đường, phường, quận…"></textarea>
+      </div>
+      <div class="row">
+        <div class="lbl">Thời gian giao</div>
+        <div class="chips c2" data-group="when"></div>
+        <input id="deliveryDate" type="date" class="hide" aria-label="Ngày giao">
       </div>
     </div>
 
@@ -353,8 +367,9 @@ const OPTS = {
   card: [['none','Không'],['chat','Gửi chat'],['custom','Viết thiệp']],
   shipType: [['tuy','Tuỳ'],['HT','HT'],['TK1h','TK1h'],['TK2h','TK2h'],['SR','SR'],['ĐG','ĐG']],
   paymentType: [['COD','COD'],['CK','Chuyển khoản'],['COD1P','COD 1 phần']],
+  when: [['now','Giao ngay'],['later','Giao sau']],
 };
-const DEFAULTS = { destination:'noithanh', hiddenMessage:'none', card:'none', shipType:'tuy', paymentType:'COD' };
+const DEFAULTS = { destination:'noithanh', hiddenMessage:'none', card:'none', shipType:'tuy', paymentType:'COD', when:'now' };
 const LS_ORDERS = '7s_orders', LS_CFG = '7s_config';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const state = { ...DEFAULTS };
@@ -389,6 +404,31 @@ const isShopee = () => isShopeeDest(state.destination);
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; };
 const fmtK = n => (Math.round(n * 100) / 100).toLocaleString('vi-VN') + 'k';
 const label = (g, v) => (OPTS[g].find(o => o[0] === v) || [, v])[1];
+/* ---- Giao sau ---- */
+const todayISO = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // ngày hôm nay giờ VN
+const isoToVi = iso => { const [y, m, d] = String(iso).split('-'); return `${d}/${m}/${y}`; };
+const WD = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+const wdOf = iso => WD[new Date(iso + 'T00:00:00Z').getUTCDay()];
+const LATER_RE = /📅 Giao sau: (\d{1,2})\/(\d{1,2})\/(\d{4})/;
+// Ngày giao (yyyy-mm-dd) của đơn giao sau, đọc từ dòng "📅 Giao sau: dd/mm/yyyy" trong nội dung (hoặc cột Ngày giao).
+function dueKey(o) {
+  const m = String(o.text || '').match(LATER_RE) || String((o.f && o.f.deliveryDate) || '').replace(/^'/, '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+}
+const isLater = o => { const k = dueKey(o); return !!k && k > todayISO(); };
+// Giao ngay trước (mới nhất lên đầu), giao sau xuống cuối (ngày giao gần nhất trước).
+function laterSort(list, nowCmp) {
+  const now = list.filter(o => !isLater(o)).sort(nowCmp);
+  const later = list.filter(isLater).sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || a.ts - b.ts);
+  return now.concat(later);
+}
+function laterBadge(o) {
+  const k = dueKey(o); if (!k) return '';
+  const t = todayISO();
+  if (k > t) return `<div class="lbadge">📅 Giao sau · ${wdOf(k)} ${isoToVi(k).slice(0, 5)}</div>`;
+  if (k === t) return `<div class="lbadge today">📅 Giao hôm nay</div>`;
+  return '';
+}
 
 function renderChips() {
   $$('[data-group]').forEach(box => {
@@ -403,6 +443,8 @@ function applyVisibility() {
   $('#hiddenMessageCustomText').classList.toggle('hide', state.hiddenMessage !== 'custom');
   $('#cardCustomText').classList.toggle('hide', state.card !== 'custom');
   $('#partWrap').classList.toggle('hide', state.paymentType !== 'COD1P');
+  $('#deliveryDate').classList.toggle('hide', state.when !== 'later');
+  $('#deliveryDate').min = todayISO();
   $('#notesText').classList.toggle('hide', !$('#notesEnabled').checked);
   $('#totalNote').textContent = sp ? 'Đơn Shopee: chỉ tính tiền hàng' : 'Tiền hàng + Phí ship';
   updateTotal();
@@ -464,6 +506,8 @@ function readForm() {
     shipFee: sp ? 0 : num($('#shipFee').value),
     paymentType: sp ? SHOPEE : state.paymentType,
     paymentPartAmount: !sp && state.paymentType === 'COD1P' ? num($('#paymentPartAmount').value) : 0,
+    when: state.when,
+    deliveryDate: state.when === 'later' ? $('#deliveryDate').value : '',
     notesEnabled: $('#notesEnabled').checked,
     notesText: $('#notesEnabled').checked ? $('#notesText').value.trim() : '',
   };
@@ -478,6 +522,8 @@ function validate(o) {
   }
   if (o.hiddenMessage === 'custom' && !o.hiddenMessageCustomText) return fail('#hiddenMessageCustomText', 'Vui lòng nhập nội dung thông điệp ẩn.');
   if (o.card === 'custom' && !o.cardCustomText) return fail('#cardCustomText', 'Vui lòng nhập lời chúc trên thiệp.');
+  if (o.when === 'later' && !o.deliveryDate) return fail('#deliveryDate', 'Vui lòng chọn ngày giao.');
+  if (o.when === 'later' && o.deliveryDate <= todayISO()) return fail('#deliveryDate', 'Ngày giao sau phải từ ngày mai trở đi (giao hôm nay thì chọn Giao ngay).');
   if (o.paymentType === 'COD1P' && !o.paymentPartAmount) return fail('#paymentPartAmount', 'Vui lòng nhập số tiền cần thu COD.');
   if (o.notesEnabled && !o.notesText) return fail('#notesText', 'Vui lòng nhập nội dung ghi chú.');
   return true;
@@ -502,6 +548,7 @@ function buildText(o, branch) {
   if (o.card === 'chat') L.push('💌 Thiệp: Sẽ gửi mess');
   if (o.card === 'custom') L.push(`💌 Thiệp: ${o.cardCustomText}`);
   L.push(`🛵 Ship: ${sp ? SHOPEE : label('shipType', o.shipType)}`);
+  if (o.deliveryDate) L.push(`📅 Giao sau: ${isoToVi(o.deliveryDate)} (${wdOf(o.deliveryDate)})`);
   if (sp) {
     L.push(`💰 Tiền hàng: ${fmtK(o.amount)} + ship 0k`);
     L.push(`💳 TT: ${SHOPEE}`);
@@ -552,6 +599,7 @@ function sheetPayload(o) {
     amount: o.amount, shipFee: isShopeeDest(o.destination) ? 0 : o.shipFee, total: totalOf(o),
     paymentType: isShopeeDest(o.destination) ? SHOPEE : (o.paymentType ? label('paymentType', o.paymentType) : ''),
     paymentPartAmount: o.paymentPartAmount || '',
+    deliveryDate: o.deliveryDate ? isoToVi(o.deliveryDate) : '',
     notes: o.notesText, text: o.text,
   };
 }
@@ -589,7 +637,7 @@ const canEdit = o => !!(o.f || loadOrders().some(x => x.id === o.id && x.sync !=
 // Chuyển dữ liệu (từ Sheet hoặc từ máy) về dạng biểu mẫu.
 function formValuesOf(item) {
   const lo = loadOrders().find(x => x.id === item.id);
-  if (lo && !item.f) return lo;
+  if (lo && !item.f) return { ...lo, deliveryDate: lo.deliveryDate || dueKey(lo) };
   const f = item.f, dest = optValue('destination', f.destination) || DEFAULTS.destination, sp = isShopeeDest(dest);
   const hm = String(f.hiddenMessage || ''), cd = String(f.card || ''), notes = String(f.notes || '');
   return {
@@ -601,6 +649,7 @@ function formValuesOf(item) {
     amount: f.amount, shipFee: sp ? '' : f.shipFee,
     paymentType: sp ? DEFAULTS.paymentType : (optValue('paymentType', f.paymentType) || DEFAULTS.paymentType),
     paymentPartAmount: f.paymentPartAmount, notesEnabled: !!notes, notesText: notes,
+    deliveryDate: dueKey(item),
   };
 }
 function fillForm(v) {
@@ -609,7 +658,8 @@ function fillForm(v) {
   Object.assign(state, {
     destination: v.destination || DEFAULTS.destination, hiddenMessage: v.hiddenMessage || 'none', card: v.card || 'none',
     shipType: sp ? DEFAULTS.shipType : (v.shipType || DEFAULTS.shipType),
-    paymentType: sp ? DEFAULTS.paymentType : (v.paymentType || DEFAULTS.paymentType) });
+    paymentType: sp ? DEFAULTS.paymentType : (v.paymentType || DEFAULTS.paymentType),
+    when: v.deliveryDate ? 'later' : 'now' });
   const set = (id, val) => { $('#' + id).value = val === undefined || val === null ? '' : val; };
   set('productInfo', v.productInfo);
   set('phone', sp ? '' : v.phone); set('address', sp ? '' : v.address);
@@ -617,6 +667,7 @@ function fillForm(v) {
   set('amount', v.amount === 0 || v.amount ? v.amount : '');
   set('shipFee', sp ? '' : (v.shipFee === 0 || v.shipFee ? v.shipFee : ''));
   set('paymentPartAmount', v.paymentPartAmount || '');
+  set('deliveryDate', v.deliveryDate || '');
   $('#notesEnabled').checked = !!v.notesEnabled; set('notesText', v.notesText);
   renderChips(); applyVisibility();
 }
@@ -663,7 +714,8 @@ async function saveEdit() {
         it.text = withCode(text, j.code);
         it.f = { productInfo: payload.productInfo, destination: payload.destination, phone: payload.phone, address: payload.address,
           hiddenMessage: payload.hiddenMessage, card: payload.card, shipType: payload.shipType, amount: payload.amount,
-          shipFee: payload.shipFee, paymentType: payload.paymentType, paymentPartAmount: payload.paymentPartAmount, notes: payload.notes };
+          shipFee: payload.shipFee, paymentType: payload.paymentType, paymentPartAmount: payload.paymentPartAmount, notes: payload.notes,
+          deliveryDate: payload.deliveryDate };
         localStorage.setItem(LS_REMOTE, JSON.stringify(r)); } }
       refreshStatuses();
     }
@@ -701,7 +753,7 @@ async function send(branch) {
 }
 function resetForm() {
   Object.assign(state, DEFAULTS);
-  ['productInfo','phone','address','hiddenMessageCustomText','cardCustomText','amount','shipFee','paymentPartAmount','notesText'].forEach(id => $('#' + id).value = '');
+  ['productInfo','phone','address','hiddenMessageCustomText','cardCustomText','amount','shipFee','paymentPartAmount','notesText','deliveryDate'].forEach(id => $('#' + id).value = '');
   $('#notesEnabled').checked = false;
   $$('.err').forEach(e => e.classList.remove('err'));
   renderChips(); applyVisibility();
@@ -831,7 +883,7 @@ function mergedItems() {
     }
     items.push({ id: o.id, code: o.code, branch: o.branch, status: o.status, text: o.text, ts: o.createdAt, sync: o.sync, local: true });
   });
-  return items.sort((a, b) => b.ts - a.ts);
+  return laterSort(items, (a, b) => b.ts - a.ts);
 }
 const SYNC_LBL = { ok: ['ok','✓ Đã sync'], fail: ['fail','✕ Lỗi sync'], pending: ['pending','… Đang sync'], off: ['off','Chưa sync'] };
 // Dòng "Số tiền": tiền hàng + ship = tổng (thanh toán); đơn Shopee chỉ hiện tiền hàng (Shopee).
@@ -879,15 +931,17 @@ function renderList() {
     $('#orderList').innerHTML = `<div class="empty"><div>🗂️</div>${filter === 'SHIP' ? (shipped.length ? 'Không có đơn phù hợp' : 'Hôm nay chưa có đơn nào đã ship') : all.length ? 'Không có đơn phù hợp' : 'Không có đơn nào đang chờ xử lý'}</div>`;
     return;
   }
-  $('#orderList').innerHTML = list.map(o => {
+  const firstLater = filter === 'SHIP' ? -1 : list.findIndex(isLater);
+  $('#orderList').innerHTML = list.map((o, i) => {
     const [cls, txt] = SYNC_LBL[o.sync] || SYNC_LBL.off;
     const d = new Date(o.ts);
     const when = o.shippedAt ? 'Ship lúc ' + String(o.shippedAt).match(/\d{1,2}:\d{2}/)?.[0] : o.ts ? `${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}` : '';
-    return `<div class="order${editing && editing.id === o.id ? ' editing' : ''}${collapsedIds.has(o.id) ? ' collapsed' : ''}" data-id="${esc(o.id)}">
+    const later = filter !== 'SHIP' && isLater(o);
+    return `${i === firstLater ? `<div class="lsep">📅 Giao sau (${list.length - i})</div>` : ''}<div class="order${later ? ' later' : ''}${editing && editing.id === o.id ? ' editing' : ''}${collapsedIds.has(o.id) ? ' collapsed' : ''}" data-id="${esc(o.id)}">
       <div class="ohead"><span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span>&nbsp; ${when}</span>
       ${o.bill ? `<button class="bill${o.bill === BILL_DONE ? ' done' : ''}" data-bill title="Bấm để đổi">${esc(o.bill)}</button>` : ''}
       ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
-      <div class="obody">${codStamp(o.f || loadOrders().find(x => x.id === o.id), o.text)}<pre class="otext">${esc(o.text)}</pre></div>
+      ${filter === 'SHIP' ? '' : laterBadge(o)}<div class="obody">${codStamp(o.f || loadOrders().find(x => x.id === o.id), o.text)}<pre class="otext">${esc(o.text)}</pre></div>
       ${(m => m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : '')(moneyLine(o))}
       <div class="obtns"><button data-act="copy">Copy</button>${canEdit(o) ? '<button data-act="edit">Sửa</button>' : ''}<button data-act="more">${collapsedIds.has(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>
       ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}<button class="del" data-act="del">Xoá</button></div>
@@ -929,7 +983,9 @@ function openCfg() {
 /* ================= EVENTS ================= */
 document.addEventListener('click', e => {
   const chip = e.target.closest('[data-group] .chip');
-  if (chip) { const g = chip.parentElement.dataset.group; state[g] = chip.dataset.v; renderChips(); applyVisibility(); haptic(); return; }
+  if (chip) { const g = chip.parentElement.dataset.group; state[g] = chip.dataset.v; renderChips(); applyVisibility(); haptic();
+    if (g === 'when' && state.when === 'later') { const dd = $('#deliveryDate'); dd.focus(); try { dd.showPicker(); } catch {} }
+    return; }
   const q = e.target.closest('[data-set]');
   if (q) { $('#' + q.dataset.set).value = q.dataset.val; updateTotal(); haptic(); return; }
   const s = e.target.closest('[data-send]'); if (s) return send(s.dataset.send);

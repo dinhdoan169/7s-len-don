@@ -62,6 +62,14 @@ header button.spin{opacity:.6}
 .otext,.omoney{user-select:text;-webkit-user-select:text;cursor:text}
 .order.dragging{opacity:.4}
 .order.busy{opacity:.55;pointer-events:none}
+/* đơn giao sau: nằm cuối cột, bôi xám */
+.order.later{background:#eeeef0!important;border:1.5px dashed #b9bac0!important;box-shadow:none!important}
+.order.later .otext,.order.later .omoney{color:#7c7d84}
+.order.later .stamp{opacity:.45}
+.lbadge{display:inline-block;font-size:11px;font-weight:700;color:#5b5c63;background:#dcdde1;border-radius:10px;padding:2px 8px;margin:0 0 6px}
+.lbadge.today{color:#fff;background:#f08a24}
+.lsep{font-size:12px;font-weight:700;color:#7c7d84;margin:12px 2px 6px;display:flex;align-items:center;gap:8px}
+.lsep::after{content:"";flex:1;border-top:1px dashed #c4c5cb}
 .ohead{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-bottom:5px}
 .oid{font-size:15px;font-weight:800;color:var(--pink);white-space:nowrap}
 .tag{font-weight:700;font-size:11px;padding:2px 6px;border-radius:4px;color:#fff}
@@ -234,6 +242,24 @@ function nowViStr() {
   return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} ${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
 }
 const todayVi = () => nowViStr().slice(-10);
+/* ---- Giao sau ---- */
+const todayISO = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const WD_S = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+const LATER_RE = /📅 Giao sau: (\d{1,2})\/(\d{1,2})\/(\d{4})/;
+function dueKey(o) {
+  const m = String(o.text || '').match(LATER_RE) || String((o.f && o.f.deliveryDate) || '').replace(/^'/, '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+}
+const isLater = o => { const k = dueKey(o); return !!k && k > todayISO(); };
+function laterBadge(o) {
+  const k = dueKey(o), t = todayISO(); if (!k || k < t) return '';
+  if (k === t) return '<div class="lbadge today">📅 Giao hôm nay</div>';
+  const [y, m, d] = k.split('-');
+  return `<div class="lbadge">📅 Giao sau · ${WD_S[new Date(k + 'T00:00:00Z').getUTCDay()]} ${d}/${m}</div>`;
+}
+// Giao ngay lên trước (cũ nhất trước), giao sau xuống cuối cột (ngày giao gần nhất trước).
+const laterSort = list => list.filter(o => !isLater(o)).sort((a, b) => a.ts - b.ts)
+  .concat(list.filter(isLater).sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || a.ts - b.ts));
 function parseViTime(str) {
   const m = String(str).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\D+(\d{1,2})\/(\d{1,2})\/(\d{4})/) ||
             String(str).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\D+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
@@ -285,8 +311,8 @@ function columns() {
     const it = { ...o, status: st, ts: parseViTime(o.createdAt), shipTs: parseViTime(o.shippedAt) || Date.now() };
     items[o.id] = it; cols[k].push(it);
   });
-  cols[0].sort((a, b) => a.ts - b.ts);            // đơn cũ nhất lên đầu để xử lý trước
-  cols[1].sort((a, b) => a.ts - b.ts);
+  cols[0] = laterSort(cols[0]);                   // đơn cũ nhất lên đầu để xử lý trước, đơn giao sau xuống cuối
+  cols[1] = laterSort(cols[1]);
   cols[2].sort((a, b) => b.shipTs - a.shipTs);    // mới ship lên đầu
   return cols;
 }
@@ -313,10 +339,11 @@ function cardHtml(o, k) {
   const mv = [];
   if (k > 0) mv.push(`<button class="t${k - 1}" data-move="${k - 1}" title="Chuyển về ${STATUSES[k - 1]}">← ${k === 1 ? 'Mới' : 'Bọc'}</button>`);
   if (k < 2) mv.push(`<button class="t${k + 1}" data-move="${k + 1}">${STATUSES[k + 1]} →</button>`);
-  return `<div class="order${isFolded(o.id) ? ' collapsed' : ''}${pending[o.id] ? ' busy' : ''}" data-id="${esc(o.id)}">
+  const later = k < 2 && isLater(o);
+  return `<div class="order${later ? ' later' : ''}${isFolded(o.id) ? ' collapsed' : ''}${pending[o.id] ? ' busy' : ''}" data-id="${esc(o.id)}">
     <div class="ohead"><span class="oid">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span><span class="tag ${esc(o.branch)}">${esc(o.branch)}</span><span>${esc(when)}</span>
       ${o.bill ? `<button class="bill${o.bill === BILL_DONE ? ' done' : ''}" data-bill title="Bấm để đổi">${esc(o.bill)}</button>` : ''}</div>
-    <div class="obody">${codStamp(o.f, o.text)}<pre class="otext">${esc(o.text)}</pre></div>
+    ${k < 2 ? laterBadge(o) : ''}<div class="obody">${codStamp(o.f, o.text)}<pre class="otext">${esc(o.text)}</pre></div>
     ${m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : ''}
     <div class="obtns"><button class="lnk" data-act="copy">Copy</button><button class="lnk" data-act="fold">${isFolded(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>
       <div class="mv">${mv.join('')}</div></div>
@@ -330,7 +357,7 @@ function render() {
   const board = $('#board'), scrolls = $$('.cbody').map(b => b.scrollTop);
   board.innerHTML = COLS.map((c, k) => `<section class="col" data-k="${k}">
     <div class="chead k${k}">${c.title} <span class="n">${show[k].length}</span>${c.note ? `<small>${c.note}</small>` : ''}${k === 2 ? '<button class="hl" data-hist>Ngày trước →</button>' : ''}</div>
-    <div class="cbody">${show[k].length ? show[k].map(o => cardHtml(o, k)).join('') : `<div class="empty">${!loadRemote() ? 'Đang tải…' : q || filter !== 'ALL' ? 'Không có đơn phù hợp' : c.empty}</div>`}</div>
+    <div class="cbody">${show[k].length ? show[k].map((o, i, a) => (k < 2 && isLater(o) && (i === 0 || !isLater(a[i - 1])) ? `<div class="lsep">📅 Giao sau (${a.length - i})</div>` : '') + cardHtml(o, k)).join('') : `<div class="empty">${!loadRemote() ? 'Đang tải…' : q || filter !== 'ALL' ? 'Không có đơn phù hợp' : c.empty}</div>`}</div>
   </section>`).join('');
   $$('.cbody').forEach((b, i) => b.scrollTop = scrolls[i] || 0);
   const r = loadRemote();
