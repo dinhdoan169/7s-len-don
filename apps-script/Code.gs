@@ -13,13 +13,13 @@ const BILLS = ['Chưa bill', 'Đã bill'];
 // Thứ tự cột khi tạo tab mới (tab đã có thì đọc theo tên tiêu đề, không phụ thuộc thứ tự).
 const HEADERS = ['Trạng thái', 'Mã đơn', 'Bill', 'Thời gian', 'Chi nhánh', 'Nhân viên', 'Sản phẩm', 'Phạm vi', 'SĐT', 'Địa chỉ',
   'Thông điệp ẩn', 'Thiệp', 'Vận chuyển', 'Tiền hàng (K)', 'Phí ship (K)', 'Tổng (K)',
-  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship', 'Ngày giao'];
+  'Thanh toán', 'Thu COD 1 phần (K)', 'Ghi chú', 'Nội dung copy', 'ID hệ thống', 'Thời gian ship', 'Ngày giao', 'Ghi chú xử lý'];
 const H = {
   status: 'Trạng thái', code: 'Mã đơn', bill: 'Bill', createdAt: 'Thời gian', branch: 'Chi nhánh', staff: 'Nhân viên',
   productInfo: 'Sản phẩm', destination: 'Phạm vi', phone: 'SĐT', address: 'Địa chỉ', hiddenMessage: 'Thông điệp ẩn',
   card: 'Thiệp', shipType: 'Vận chuyển', amount: 'Tiền hàng (K)', shipFee: 'Phí ship (K)', total: 'Tổng (K)',
   paymentType: 'Thanh toán', paymentPartAmount: 'Thu COD 1 phần (K)', notes: 'Ghi chú', text: 'Nội dung copy',
-  id: 'ID hệ thống', shippedAt: 'Thời gian ship', deliveryDate: 'Ngày giao'
+  id: 'ID hệ thống', shippedAt: 'Thời gian ship', deliveryDate: 'Ngày giao', procNote: 'Ghi chú xử lý'
 };
 const TZ = 'Asia/Ho_Chi_Minh';
 // Mật khẩu app: mọi yêu cầu từ app phải kèm đúng mật khẩu này. Để trống '' = không khoá.
@@ -107,6 +107,7 @@ function doPost(e) {
     if (d.action === 'update') return updateOrder_(d);
     if (d.action === 'delete') return deleteOrder_(d);
     if (d.action === 'setBill') return setBill_(d);
+    if (d.action === 'setNote') return setNote_(d);
     const name = SHEET_BY_BRANCH[d.branch];
     if (!name) return json({ ok: false, error: 'Chi nhánh không hợp lệ: ' + d.branch });
     const sh = getSheet_(name), c = cols_(sh);
@@ -173,7 +174,7 @@ function eachOrder_(lookback, fn) {
       const id = g('id') || g('code');
       if (!id) return;
       fn({ status: g('status'), id: id, shippedAt: gv('shippedAt') instanceof Date ? fmtTime_(gv('shippedAt')) : '',
-        bill: g('bill') || BILLS[0], code: g('code'), createdAt: g('createdAt'), branch: g('branch') || b,
+        bill: g('bill') || BILLS[0], note: g('procNote'), code: g('code'), createdAt: g('createdAt'), branch: g('branch') || b,
         text: g('text') || [g('productInfo'), g('destination'), g('phone'), g('address')].filter(String).join('\n'),
         // các trường để app điền sẵn khi bấm "Sửa"
         f: { productInfo: g('productInfo'), destination: g('destination'), phone: g('phone'), address: g('address'),
@@ -238,6 +239,16 @@ function setBill_(d) {
   if (row === -1) return json({ ok: false, error: 'Không tìm thấy đơn ' + d.id });
   sh.getRange(row, c.bill).setValue(d.bill);
   return json({ ok: true, bill: d.bill });
+}
+
+// Ghi chú của người xử lý đơn (cột "Ghi chú xử lý"); note rỗng = xoá ghi chú.
+function setNote_(d) {
+  const sh = branchSheet_(d.branch);
+  const c = sh ? cols_(sh) : null, row = sh ? findRow_(sh, c, d.id) : -1;
+  if (row === -1) return json({ ok: false, error: 'Không tìm thấy đơn ' + d.id });
+  const note = String(d.note || '').slice(0, 500);
+  sh.getRange(row, c.procNote).setValue(note);
+  return json({ ok: true, note: note });
 }
 
 // Xoá đơn: xoá hẳn dòng của đơn trên tab chi nhánh.

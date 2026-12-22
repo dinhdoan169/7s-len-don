@@ -81,8 +81,19 @@ header button.spin{opacity:.6}
 .order.collapsed .otext{max-height:4.2em}
 .order.collapsed .omoney{display:none}
 .obtns{display:flex;align-items:center;gap:14px;margin-top:7px;padding-top:7px;border-top:1px solid var(--sep)}
-.obtns .lnk{border:0;background:none;padding:0;font-size:13px;font-weight:600;color:var(--pink)}
+.obtns .lnk{border:0;background:none;padding:0;font-size:13px;font-weight:600;color:var(--pink);white-space:nowrap}
+@media (max-width:420px){.obtns{gap:10px}.mv button{padding:4px 7px}}
 .mv{display:flex;gap:6px;margin-left:auto}
+/* ghi chú của người xử lý */
+.pnote{margin-top:7px;background:#fff4c2;border:1px solid #f3d36b;border-left:4px solid #f0b400;color:#5c4400;border-radius:8px;padding:6px 9px;font-size:13px;line-height:1.4;white-space:pre-wrap;word-break:break-word;cursor:pointer}
+.pnote b{font-size:11px;color:#8a6500;display:block;margin-bottom:1px}
+.nedit{margin-top:7px;background:#fffbe8;border:1px solid #f3d36b;border-radius:8px;padding:7px}
+.nedit textarea{width:100%;box-sizing:border-box;min-height:64px;border:1px solid #e8d48a;border-radius:6px;padding:6px 8px;font:inherit;font-size:13px;background:#fff;resize:vertical}
+.nedit .nb{display:flex;gap:8px;margin-top:6px;align-items:center}
+.nedit .nb button{border:1px solid #e0c35a;background:#fff;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:700;color:#6b5200}
+.nedit .nb button.ns{background:#f0b400;border-color:#f0b400;color:#fff}
+.nedit .nb button.nd{margin-left:auto;color:var(--red);border-color:#f0b4b6}
+.nedit.busy{opacity:.55;pointer-events:none}
 .mv button{border:1px solid;border-radius:var(--radius);padding:4px 9px;font-size:12px;font-weight:700;white-space:nowrap}
 .mv .t0{border-color:var(--c0line);background:var(--c0bg);color:var(--c0)}
 .mv .t1{border-color:var(--c1line);background:var(--c1bg);color:var(--c1)}
@@ -318,7 +329,7 @@ function columns() {
 }
 let loading = false;
 async function refresh(showToast) {
-  if (loading || dragId) return; loading = true; $('#refreshBtn').classList.add('spin');
+  if (loading || dragId || noteEdit) return; // đang viết ghi chú thì tạm không tải lại để khỏi mất chữ loading = true; $('#refreshBtn').classList.add('spin');
   try {
     const startedAt = Date.now();
     const u = apiUrl(); const res = await fetch(u + (u.includes('?') ? '&' : '?') + 'action=list');
@@ -333,6 +344,31 @@ async function refresh(showToast) {
 
 /* ================= HIỂN THỊ ================= */
 const isFolded = id => folded.has(id) ? folded.get(id) : foldAll;
+let noteEdit = null; // id đơn đang mở ô ghi chú
+function noteHtml(o) {
+  if (noteEdit === o.id) return `<div class="nedit"><textarea maxlength="500" placeholder="Ghi chú cho đơn này (VD: khách hẹn 5h chiều, thiếu nơ…)">${esc(o.note || '')}</textarea>
+    <div class="nb"><button class="ns" data-note="save">Lưu</button><button data-note="cancel">Huỷ</button>${o.note ? '<button class="nd" data-note="del">Xoá ghi chú</button>' : ''}</div></div>`;
+  return o.note ? `<div class="pnote" data-act="note" title="Bấm để sửa ghi chú"><b>📝 Ghi chú xử lý</b>${esc(o.note)}</div>` : '';
+}
+function openNote(id) {
+  noteEdit = id; render(); histRender();
+  const ta = document.querySelector(`.order[data-id="${CSS.escape(id)}"] .nedit textarea`);
+  if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+}
+async function saveNote(id, box, del) {
+  const o = getItem(id); if (!o) return;
+  const note = del ? '' : box.querySelector('textarea').value.trim();
+  if (note === (o.note || '')) { noteEdit = null; render(); histRender(); return; }
+  if (del && !confirm('Xoá ghi chú của ' + codeName(o) + '?')) return;
+  box.classList.add('busy');
+  try {
+    const j = await post({ action: 'setNote', id, branch: o.branch, note });
+    if (j.note === undefined) throw new Error('Apps Script chưa cập nhật bản có Ghi chú xử lý');
+    patchRemote(id, it => { it.note = note; }); if (items[id]) items[id].note = note; if (histItems[id]) histItems[id].note = note;
+    noteEdit = null; render(); histRender();
+    toast(note ? '📝 Đã lưu ghi chú ' + codeName(o) : 'Đã xoá ghi chú ' + codeName(o));
+  } catch (e) { box.classList.remove('busy'); toast('Không lưu được ghi chú: ' + e.message, true); }
+}
 function cardHtml(o, k) {
   const when = k === 2 ? 'Ship ' + hhmm(o.shippedAt) : hhmm(o.createdAt) + ' ' + (String(o.createdAt || '').match(/\d{1,2}\/\d{1,2}/) || [''])[0];
   const m = moneyLine(o.f);
@@ -345,7 +381,8 @@ function cardHtml(o, k) {
       ${o.bill ? `<button class="bill${o.bill === BILL_DONE ? ' done' : ''}" data-bill title="Bấm để đổi">${esc(o.bill)}</button>` : ''}</div>
     ${k < 2 ? laterBadge(o) : ''}<div class="obody">${codStamp(o.f, o.text)}<pre class="otext">${esc(o.text)}</pre></div>
     ${m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : ''}
-    <div class="obtns"><button class="lnk" data-act="copy">Copy</button><button class="lnk" data-act="fold">${isFolded(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>
+    ${noteHtml(o)}
+    <div class="obtns"><button class="lnk" data-act="copy">Copy</button><button class="lnk" data-act="fold">${isFolded(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>${noteEdit === o.id ? '' : `<button class="lnk" data-act="note">Ghi chú</button>`}
       <div class="mv">${mv.join('')}</div></div>
   </div>`;
 }
@@ -410,7 +447,10 @@ document.addEventListener('click', e => {
   const id = card.dataset.id;
   const mv = t.closest('[data-move]'); if (mv) return move(id, +mv.dataset.move);
   const bb = t.closest('[data-bill]'); if (bb) return toggleBill(id, bb);
+  const nb = t.closest('[data-note]');
+  if (nb) { const k = nb.dataset.note; if (k === 'cancel') { noteEdit = null; render(); histRender(); return; } return saveNote(id, nb.closest('.nedit'), k === 'del'); }
   const act = t.closest('[data-act]'); if (!act) return;
+  if (act.dataset.act === 'note') { if (getSelection().toString()) return; return openNote(id); }
   if (act.dataset.act === 'copy') { const it = getItem(id); copyText(it.text).then(ok => toast(ok ? '📋 Đã copy ' + codeName(it) : 'Không copy được', !ok)); }
   if (act.dataset.act === 'fold') {
     const v = card.classList.toggle('collapsed'); folded.set(id, v); act.textContent = v ? 'Mở rộng' : 'Thu gọn';

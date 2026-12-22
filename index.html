@@ -75,6 +75,8 @@ textarea{min-height:64px}
 .editbar button{border:0;background:none;color:var(--red);font-size:13px;font-weight:600;cursor:pointer;padding:0}
 .order.editing{box-shadow:inset 0 0 0 2px var(--orange)}
 /* đơn giao sau: nằm cuối danh sách, bôi xám */
+.pnote{margin-top:7px;background:#fff4c2;border:1px solid #f3d36b;border-left:4px solid #f0b400;color:#5c4400;border-radius:8px;padding:6px 9px;font-size:13px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.pnote b{font-size:11px;color:#8a6500;display:block;margin-bottom:1px}
 .order.later{background:#eeeef0!important;border:1.5px dashed #b9bac0!important;box-shadow:none!important}
 .order.later .otext,.order.later .omoney{color:#7c7d84}
 .order.later .stamp{opacity:.45}
@@ -861,7 +863,7 @@ const isShippedToday = r => !!r.shippedAt && String(r.shippedAt).includes(todayV
 function shippedItems() {
   const remote = loadRemote(); if (!remote) return [];
   return remote.orders.filter(r => r.status === DONE_STATUS && isShippedToday(r))
-    .map(r => ({ id: r.id, code: r.code, branch: r.branch, status: r.status, bill: r.bill, text: r.text, ts: parseViTime(r.createdAt), shipTs: parseViTime(r.shippedAt),
+    .map(r => ({ id: r.id, code: r.code, branch: r.branch, status: r.status, bill: r.bill, note: r.note, text: r.text, ts: parseViTime(r.createdAt), shipTs: parseViTime(r.shippedAt),
                  shippedAt: r.shippedAt, sync: 'ok', remote: true, f: r.f }))
     .sort((a, b) => b.shipTs - a.shipTs);
 }
@@ -871,7 +873,7 @@ function mergedItems() {
     remote.orders.forEach(r => {
       seen.add(r.id);
       if (r.status === DONE_STATUS) return;
-      items.push({ id: r.id, code: r.code, branch: r.branch, status: r.status, bill: r.bill, text: r.text, ts: parseViTime(r.createdAt), sync: 'ok', remote: true, f: r.f });
+      items.push({ id: r.id, code: r.code, branch: r.branch, status: r.status, bill: r.bill, note: r.note, text: r.text, ts: parseViTime(r.createdAt), sync: 'ok', remote: true, f: r.f });
     });
   }
   local.forEach(o => {
@@ -943,6 +945,7 @@ function renderList() {
       ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
       ${filter === 'SHIP' ? '' : laterBadge(o)}<div class="obody">${codStamp(o.f || loadOrders().find(x => x.id === o.id), o.text)}<pre class="otext">${esc(o.text)}</pre></div>
       ${(m => m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : '')(moneyLine(o))}
+      ${o.note ? `<div class="pnote"><b>📝 Ghi chú xử lý</b>${esc(o.note)}</div>` : ''}
       <div class="obtns"><button data-act="copy">Copy</button>${canEdit(o) ? '<button data-act="edit">Sửa</button>' : ''}<button data-act="more">${collapsedIds.has(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>
       ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}<button class="del" data-act="del">Xoá</button></div>
       ${o.sync === 'ok' && canSetStatus ? `<div class="stsel">${STATUS_LIST.map((st, i) =>
