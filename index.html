@@ -945,7 +945,7 @@ function renderList() {
       ${o.sync === 'ok' ? `<span class="oid" title="Mã đơn">${esc(isCode(o.code) ? o.code : '#' + o.id)}</span>` : `<span class="sync ${cls}">${txt}</span>`}</div>
       ${filter === 'SHIP' ? '' : laterBadge(o)}<div class="obody">${codStamp(o.f || loadOrders().find(x => x.id === o.id), o.text)}<pre class="otext">${esc(o.text)}</pre></div>
       ${(m => m ? `<div class="omoney">💵 Số tiền: ${esc(m)}</div>` : '')(moneyLine(o))}
-      ${o.note ? `<div class="pnote"><b>📝 Ghi chú xử lý</b>${esc(o.note)}</div>` : ''}
+      ${o.note ? `<div class="pnote"><b>📝 NV ghi chú</b>${esc(o.note)}</div>` : ''}
       <div class="obtns"><button data-act="copy">Copy</button>${canEdit(o) ? '<button data-act="edit">Sửa</button>' : ''}<button data-act="more">${collapsedIds.has(o.id) ? 'Mở rộng' : 'Thu gọn'}</button>
       ${o.sync !== 'ok' ? '<button data-act="sync">Sync</button>' : ''}<button class="del" data-act="del">Xoá</button></div>
       ${o.sync === 'ok' && canSetStatus ? `<div class="stsel">${STATUS_LIST.map((st, i) =>

@@ -348,7 +348,7 @@ let noteEdit = null; // id đơn đang mở ô ghi chú
 function noteHtml(o) {
   if (noteEdit === o.id) return `<div class="nedit"><textarea maxlength="500" placeholder="Ghi chú cho đơn này (VD: khách hẹn 5h chiều, thiếu nơ…)">${esc(o.note || '')}</textarea>
     <div class="nb"><button class="ns" data-note="save">Lưu</button><button data-note="cancel">Huỷ</button>${o.note ? '<button class="nd" data-note="del">Xoá ghi chú</button>' : ''}</div></div>`;
-  return o.note ? `<div class="pnote" data-act="note" title="Bấm để sửa ghi chú"><b>📝 Ghi chú xử lý</b>${esc(o.note)}</div>` : '';
+  return o.note ? `<div class="pnote" data-act="note" title="Bấm để sửa ghi chú"><b>📝 NV ghi chú</b>${esc(o.note)}</div>` : '';
 }
 function openNote(id) {
   noteEdit = id; render(); histRender();
