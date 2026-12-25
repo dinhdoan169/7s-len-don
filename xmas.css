@@ -1,0 +1,33 @@
+/* ===== Giao diện Giáng sinh (chỉ bật khi <html> có class "xmas" — xmas.js tự bật từ 1/12 đến 6/1) ===== */
+html.xmas body{
+  background:
+    radial-gradient(40rem 30rem at -10% -5%,rgba(174,37,45,.42),transparent 60%),
+    radial-gradient(34rem 28rem at 110% 8%,rgba(22,120,72,.28),transparent 60%),
+    radial-gradient(38rem 32rem at 85% 110%,rgba(200,52,59,.30),transparent 60%),
+    radial-gradient(24rem 20rem at 45% 50%,rgba(255,214,120,.22),transparent 60%),
+    radial-gradient(30rem 26rem at 0% 100%,rgba(30,140,90,.22),transparent 60%),
+    linear-gradient(160deg,#fbf3f2,#f1e6e2)!important;
+  background-attachment:fixed!important;
+}
+/* thanh tiêu đề: đỏ Noel đậm + dây đèn nhấp nháy ở mép dưới */
+html.xmas header,html.xmas .app>h1{
+  background:linear-gradient(120deg,rgba(150,20,32,.94),rgba(190,36,46,.9) 55%,rgba(150,20,32,.94))!important;
+  overflow:visible;z-index:7;
+}
+html.xmas .xlights{position:absolute;left:0;right:0;bottom:-7px;height:14px;pointer-events:none;z-index:6;
+  background:linear-gradient(transparent 3px,rgba(40,60,40,.55) 3px,rgba(40,60,40,.55) 4px,transparent 4px) 0 0/100% 100% no-repeat;
+  display:flex;justify-content:space-around;padding:0 6px;box-sizing:border-box}
+html.xmas .xlights i{width:8px;height:11px;margin-top:3px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;
+  background:var(--c);box-shadow:0 0 6px 1px var(--c);animation:xblink 1.6s infinite ease-in-out;animation-delay:var(--d)}
+@keyframes xblink{0%,100%{opacity:1}50%{opacity:.35;box-shadow:none}}
+/* mũ Noel trên logo */
+html.xmas .xlogo{position:relative;display:inline-block;line-height:0}
+html.xmas .xhat{position:absolute;left:-8px;top:-15px;width:26px;height:22px;transform:rotate(-20deg);pointer-events:none;filter:drop-shadow(0 1px 1.5px rgba(60,0,0,.55))}
+/* lời chúc nhỏ ở cạnh tiêu đề */
+html.xmas .xgreet{font-size:12px;font-weight:600;color:#fff;opacity:.92;white-space:nowrap;margin-left:2px}
+@media (max-width:520px){html.xmas .xgreet{display:none}}
+/* tuyết */
+#xsnow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:70}
+/* điểm nhấn nhỏ: viền vàng kim cho chip đang chọn */
+html.xmas .chip.on{box-shadow:0 0 0 1px rgba(214,170,60,.55),0 2px 8px rgba(174,37,45,.15)!important}
+@media (prefers-reduced-motion:reduce){html.xmas .xlights i{animation:none}#xsnow{display:none}}
